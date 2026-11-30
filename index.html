@@ -1967,16 +1967,6 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     <div class="as-panel" id="as-panel"><div class="as-vacio">Cargando…</div></div>
   </div>
   <div class="page active" id="page-control">
-    <div id="dev-banner" style="display:none;border:1px solid var(--red);border-radius:14px;padding:15px 17px;margin-bottom:16px;background:rgba(239,68,68,.08);">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap;">
-        <span style="font-size:17px;">↩️</span>
-        <span style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;color:#fff;">Devoluciones por enviar</span>
-        <span id="dev-contador" style="font-size:12px;color:var(--t3);"></span>
-        <button type="button" onclick="document.getElementById('dev-banner').style.display='none'" style="margin-left:auto;background:none;border:none;color:var(--t3);font-size:22px;line-height:1;cursor:pointer;padding:0 6px;" title="Cerrar aviso">&times;</button>
-      </div>
-      <div id="dev-lista"></div>
-    </div>
-
     <div class="ml-msg-banner" id="ml-msg-banner" style="display:none;">
       <div class="ml-msg-h">
         <span class="ml-msg-pulse"></span>
@@ -2085,6 +2075,16 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       </div>
       <div style="font-size:12px;color:var(--t2);margin-bottom:12px;">Estas compras no tienen envío de Mercado Livre asociado. Hay que hablar con el vendedor para pagar el flete y coordinar el envío por fuera de la plataforma.</div>
       <div id="coord-lista"></div>
+    </div>
+
+    <div id="dev-banner" style="display:none;border:1px solid var(--red);border-radius:14px;padding:15px 17px;margin-bottom:16px;background:rgba(239,68,68,.08);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap;">
+        <span style="font-size:17px;">↩️</span>
+        <span style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;color:#fff;">Devoluciones por enviar</span>
+        <span id="dev-contador" style="font-size:12px;color:var(--t3);"></span>
+        <button type="button" onclick="document.getElementById('dev-banner').style.display='none'" style="margin-left:auto;background:none;border:none;color:var(--t3);font-size:22px;line-height:1;cursor:pointer;padding:0 6px;" title="Cerrar aviso">&times;</button>
+      </div>
+      <div id="dev-lista"></div>
     </div>
 
     <div class="cc-cols" id="cc-cols">
@@ -9114,7 +9114,23 @@ function avisosDe(o){
       titulo:'Reembolso pendiente: ' + (r.moneda==='BRL'?'R$ ':'') + Number(r.monto||0).toLocaleString('es-PY',{minimumFractionDigits:2,maximumFractionDigits:2}) + (r.pieza ? ' · ' + r.pieza : ''),
       detalle: (r.nota || 'Falta confirmar que entró la plata') + (r.fecha_reembolso ? ' · devuelto ' + String(r.fecha_reembolso).slice(0,10).split('-').reverse().join('/') : '')});
   });
-  return av;
+  return av.filter(a=>!AV_OCULTOS.has(avClave(o,a)));
+}
+// ── Borrar avisos a mano (Lucas 30/11): se guardan en tienda_config 'avisos_ocultos' ──
+let AV_OCULTOS = new Set(); try { AV_OCULTOS = new Set(JSON.parse(localStorage.getItem('gonbel_av_ocultos')||'[]')); } catch(e){}
+let AV_OCULTOS_OK = false;
+function avClave(o,a){ return String(o&&o.id)+'|'+(a.tipo||'')+'|'+String(a.titulo||'').replace(/[0-9.,]+/g,'#').slice(0,60); }
+async function avOcultosCargar(){
+  if(AV_OCULTOS_OK) return; AV_OCULTOS_OK = true;
+  try { const r = await sbFetch('/rest/v1/tienda_config?clave=eq.avisos_ocultos&select=valor'); if(r && r[0] && r[0].valor){ JSON.parse(r[0].valor).forEach(k=>AV_OCULTOS.add(k)); try{ localStorage.setItem('gonbel_av_ocultos', JSON.stringify([...AV_OCULTOS])); }catch(e){} avRefrescar(); } } catch(e){}
+}
+async function avBorrar(oid, clave){
+  AV_OCULTOS.add(clave);
+  const arr = [...AV_OCULTOS].slice(-800);
+  try{ localStorage.setItem('gonbel_av_ocultos', JSON.stringify(arr)); }catch(e){}
+  avRefrescar();
+  try { await sbFetch('/rest/v1/tienda_config?on_conflict=clave','POST',[{clave:'avisos_ocultos', valor:JSON.stringify(arr)}],{'Prefer':'resolution=merge-duplicates,return=minimal'}); showToast('🗑 Aviso borrado','success'); }
+  catch(e){ showToast('Borrado solo en esta compu','error'); }
 }
 function avChipCard(o){
   const av = avisosDe(o); if(!av.length) return '';
@@ -9127,7 +9143,8 @@ function avItemHTML(a, conAccion, o){
   if(conAccion && o && a.tipo==='datos' && a.idx != null) accion = `<button type="button" class="btn btn-ghost" style="font-size:11px;padding:4px 10px;white-space:nowrap;" onclick="event.stopPropagation();mdAvisoOk('${o.id}',${a.idx},'datos')">✓ Listo</button>`;
   if(conAccion && a.tipo==='ml') accion = `<button type="button" class="btn btn-ghost" style="font-size:11px;padding:4px 10px;white-space:nowrap;" onclick="event.stopPropagation();avResolverML(${a.id})">✓ Ya lo resolví</button>`;
   if(conAccion && a.tipo==='reembolso') accion = `<button type="button" class="btn btn-ghost" style="font-size:11px;padding:4px 10px;white-space:nowrap;" onclick="event.stopPropagation();avReembolsoEntro(${a.id})">💰 Ya entró</button>`;
-  return `<div class="av-item ${a.nivel}"><div class="av-ic">${a.ic}</div><div style="flex:1;min-width:0;"><div class="av-tt">${avEsc(a.titulo)}</div>${a.detalle?`<div class="av-dt">${avEsc(a.detalle)}</div>`:''}</div>${accion}</div>`;
+  const borrar = (conAccion && o) ? `<button type="button" title="Borrar este aviso" onclick="event.stopPropagation();avBorrar('${o.id}','${avClave(o,a).replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" style="background:none;border:none;color:var(--t3);font-size:18px;line-height:1;cursor:pointer;padding:0 4px;">&times;</button>` : '';
+  return `<div class="av-item ${a.nivel}"><div class="av-ic">${a.ic}</div><div style="flex:1;min-width:0;"><div class="av-tt">${avEsc(a.titulo)}</div>${a.detalle?`<div class="av-dt">${avEsc(a.detalle)}</div>`:''}</div>${accion}${borrar}</div>`;
 }
 function avPintarModal(o){
   const box = document.getElementById('modal-avisos'); if(!box) return;
@@ -9139,6 +9156,7 @@ function avPintarModal(o){
 function avSetFiltro(v){ AV_FILTRO = (AV_FILTRO === v) ? '' : v; try { localStorage.setItem('gonbel_av_filtro', AV_FILTRO); } catch(e){} avPintarPanel(); }
 function avPintarPanel(){
   const lista = document.getElementById('avisos-lista'); if(!lista) return;
+  avOcultosCargar();
   const filas = [];
   let total = 0;
   (orders||[]).forEach(o=>{
@@ -14299,6 +14317,7 @@ function renderExterior(){
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">
         ${c.link?`<a href="${c.link}" target="_blank" class="ext-btn" style="text-decoration:none;" onclick="event.stopPropagation()">Ver</a>`:''}
+        ${c.order_id?`<button type="button" class="ext-btn" title="Abrir el pedido para marcar si se entregó" onclick="event.stopPropagation();goKanban();setTimeout(()=>openOrder('${c.order_id}'),120)">📂 Pedido</button>`:''}
         <button type="button" class="ext-btn ext-btn-ok" title="Ya llegó al local" onclick="event.stopPropagation();ceRecibido(${c.id})">📍 Llegó</button>
       </div>
     </div>`;
@@ -14432,7 +14451,7 @@ function cotizacionUSD(){
 }
 
 // ══ Centro de Control v2 (Lucas 29/11): números arriba + pestañas por canal ══
-const CC2_TABS = {ml:['foz-box','mlc-box','enlocal-box','fc-box','transito-box'], ext:['ext-box'], din:['avisos-box','cobrar-box','reemb-box'], eq:['presu-box','tareas-box']};
+const CC2_TABS = {ml:['dev-banner','foz-box','mlc-box','enlocal-box','fc-box','transito-box'], ext:['dev-banner','ext-box'], din:['avisos-box','cobrar-box','reemb-box'], eq:['presu-box','tareas-box']};
 function cc2Tab(t){
   try{ localStorage.setItem('cc2tab', t); }catch(e){}
   document.querySelectorAll('.cc2-tab').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
