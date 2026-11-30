@@ -886,6 +886,13 @@ body.solo-lectura .btn-primary[onclick*="gsNuevoGasto"]{display:inline-flex !imp
 .pz-gan .g-g b{font-weight:800;opacity:.8;}
 .pz-gan .g-s{color:var(--t4);font-family:'Inter',sans-serif;font-weight:500;font-size:11px;}
 /* Módulo de fotos */
+.ref-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 6px;}
+.ref-fbtn{height:30px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;}
+.ref-china{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--t2);background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.28);border-radius:9px;padding:5px 10px;cursor:pointer;}
+.ref-china input{width:15px;height:15px;accent-color:#ef4444;}
+.ref-strip{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 10px;}
+.ref-strip img{width:74px;height:74px;object-fit:cover;border-radius:8px;cursor:zoom-in;border:1px solid var(--brd);}
+.ref-strip .ref-lbl{width:100%;font-size:11px;color:var(--t3);}
 .fo-sec{margin-top:14px;background:rgba(167,139,250,.05);border:1px solid rgba(167,139,250,.22);border-radius:12px;padding:14px;}
 .fo-head{display:flex;align-items:center;gap:9px;margin-bottom:11px;}
 .fo-tit{font-size:12px;font-weight:700;color:var(--purple);}
@@ -3386,7 +3393,16 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
         <label>Piezas solicitadas <span style="color:var(--t3);font-weight:400;text-transform:none;letter-spacing:0;">— clic para ampliar ⤢</span></label>
         <textarea id="f-piezas" readonly onclick="openBigEdit('f-piezas','📦 Piezas solicitadas')" style="cursor:pointer;font-size:14px;line-height:1.6;" placeholder="Clic acá para escribir en ventana grande..."></textarea>
       </div>
-      <button type="button" id="notas-add" class="btn btn-ghost" style="display:none;height:30px;font-size:12px;align-self:flex-start;" onclick="openBigEdit('f-notas','📝 Notas internas')">📝 Agregar nota interna</button>
+      <div class="ref-row">
+        <button type="button" id="notas-add" class="btn btn-ghost" style="display:none;height:30px;font-size:12px;" onclick="openBigEdit('f-notas','📝 Notas internas')">📝 Agregar nota interna</button>
+        <label class="btn btn-ghost ref-fbtn" title="Fotos del vehículo o del kit/pieza que quiere el cliente">📷 Agregar fotos
+          <input type="file" accept="image/*" multiple onchange="foElegidas(this,'referencia')" style="display:none">
+        </label>
+        <label class="ref-china" title="Marcá si hay que cotizarlo con proveedores de China (se revisa en la ronda nocturna)">
+          <input type="checkbox" id="f-cotizar-china" onchange="ccChinaToggle(this)"> 🇨🇳 Cotizar en China
+        </label>
+      </div>
+      <div id="ref-strip" class="ref-strip" style="display:none"></div>
       <div class="field full" id="notas-field">
         <label>Notas internas <span style="color:var(--t3);font-weight:400;text-transform:none;letter-spacing:0;">— clic para ampliar ⤢</span></label>
         <textarea id="f-notas" readonly onclick="openBigEdit('f-notas','📝 Notas internas')" style="min-height:50px;cursor:pointer;font-size:14px;line-height:1.6;" placeholder="Clic acá para escribir en ventana grande..."></textarea>
@@ -7923,7 +7939,7 @@ let cfPeds = [], cfFiltro = 'todos';
 // Las fotos se sacan desde el celular y quedan atribuidas al pedido. El bucket es público
 // a propósito: más adelante la API de Meta necesita leer la URL para publicar.
 const FOTOS_BUCKET = 'pedidos-fotos';
-const FOTOS_TIPOS = ['pieza','paquete','entrega','local'];
+const FOTOS_TIPOS = ['pieza','paquete','entrega','local','referencia'];
 let fotosPedido = [];        // fotos del pedido abierto
 let fotosPorPedido = {};     // conteo por pedido, para las tarjetas del tablero
 
@@ -8041,7 +8057,7 @@ async function foSubirUna(file, origen){
       storage_path: path,
       url: url,
       pieza: null,
-      tipo: origen === 'camara' ? 'pieza' : 'pieza'
+      tipo: origen === 'referencia' ? 'referencia' : 'pieza'
     });
   } catch(e){
     // Si no se pudo registrar, se borra el archivo para no dejar huérfanos en el bucket
@@ -8072,7 +8088,28 @@ function foFiltro(f){
   foPintar();
 }
 
+// Fotos de referencia (vehículo del cliente / kit o pieza que quiere), junto a la nota interna
+function refPintar(){
+  const st = document.getElementById('ref-strip');
+  if(!st) return;
+  const refs = (fotosPedido||[]).filter(f=>f.tipo==='referencia');
+  if(!refs.length){ st.style.display='none'; st.innerHTML=''; return; }
+  st.style.display='flex';
+  st.innerHTML = '<div class="ref-lbl">📷 Fotos de referencia ('+refs.length+') — vehículo / lo que quiere el cliente</div>' +
+    refs.map(f=>`<img src="${f.url}" loading="lazy" onclick="foAmpliar('${f.url}')" alt="Referencia">`).join('');
+}
+async function ccChinaToggle(el){
+  if(!currentOrder || !currentOrder.id){ el.checked=false; showToast('Guardá el pedido antes de marcarlo','error'); return; }
+  const v = !!el.checked;
+  try {
+    await sbFetch('/rest/v1/orders?id=eq.'+currentOrder.id, 'PATCH', {cotizar_china: v, cotizar_china_en: v ? new Date().toISOString() : null});
+    currentOrder.cotizar_china = v;
+    const o = (typeof orders!=='undefined') ? orders.find(x=>x.id===currentOrder.id) : null; if(o) o.cotizar_china = v;
+    showToast(v ? '🇨🇳 Marcado para cotizar en China' : 'Quitado de cotizar en China','success');
+  } catch(e){ el.checked=!v; showToast('No se pudo guardar','error'); }
+}
 function foPintar(){
+  try{ refPintar(); }catch(e){}
   const grid = document.getElementById('fo-grid');
   const n = document.getElementById('fo-n');
   if(!grid) return;
@@ -9429,6 +9466,7 @@ function renderCard(o, colorClass){
       ${venta ? `<span class="card-price">${venta}</span>` : ''}${fecha ? `<span class="card-date" title="Hora de carga">🕒 ${fecha}</span>` : ''}
       ${espera ? `<span class="card-espera" style="color:${espera.color};background:${espera.bg};">${espera.txt}</span>` : ''}
       ${items.length ? `<span class="card-piezas-n">${items.length} pieza${items.length===1?'':'s'}</span>` : ''}
+      ${o.cotizar_china ? `<span class="card-piezas-n" title="Para cotizar en China" style="color:#ef4444;background:rgba(239,68,68,.1);">🇨🇳 Cotizar</span>` : ''}
       ${(()=>{ const nf = fotosPorPedido[String(o.id)] || 0;
         if(nf) return `<span class="card-piezas-n fo-badge">📸 ${nf}</span>`;
         // Entregado sin ninguna foto: contenido perdido, se marca para no dejarlo pasar
@@ -9787,6 +9825,7 @@ function fillModal(o){
   document.getElementById('f-motor').value = o.motor || '';
   vehPickerPintar();
   foCargar(o.id);
+  { const cz=document.getElementById('f-cotizar-china'); if(cz) cz.checked = !!o.cotizar_china; }
   document.getElementById('f-piezas').value = o.piezas || '';
   document.getElementById('f-notas').value = o.notas || '';
   setMoney('f-costo-envio', o.costo_envio);
@@ -9870,6 +9909,7 @@ function clearModal(){
    'f-costo','f-venta','f-costo-envio','f-pagado','f-fecha-pago','f-fecha-cobro','f-tracking','f-fecha-eta']
   .forEach(id=>{ const el = document.getElementById(id); if(el) el.value = ''; });
   document.getElementById('f-cliente-tipo').value = '';
+  { const cz=document.getElementById('f-cotizar-china'); if(cz) cz.checked=false; const rs=document.getElementById('ref-strip'); if(rs){rs.style.display='none';rs.innerHTML='';} }
   { const fv = document.getElementById('f-vendedor'); if(fv) fv.value = vendedorDeUsuario(); }
   { const ma = document.getElementById('modal-avisos'); if(ma){ ma.style.display = 'none'; ma.innerHTML = ''; } }
   document.getElementById('modal-fecha-tag').textContent = '';
