@@ -1849,6 +1849,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
   <a class="sb-item" data-page="asistente" onclick="showPage('asistente',this)"><span class="si">🤖</span> Asistente <span class="badge" id="badge-asis" style="display:none">0</span></a>
   <a class="sb-item active" data-page="control" onclick="showPage('control',this)"><span class="si">🎛</span> Centro de Control</a>
   <a class="sb-item" data-page="kanban" onclick="showPage('kanban',this)"><span class="si">📋</span> Tablero <span class="badge" id="badge-kanban">0</span></a>
+  <a class="sb-item" data-page="cotchina" onclick="showPage('cotchina',this)"><span class="si">🇨🇳</span> Cotizaciones China</a>
   <div class="sb-sep"></div>
   <a class="sb-item" data-page="financiero" onclick="abrirFinanzas('pedidos',this)"><span class="si">💰</span> Control Financiero</a>
   <a class="sb-item" data-page="inventario" onclick="showPage('inventario',this)"><span class="si">📦</span> Inventario</a>
@@ -2389,6 +2390,60 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
         <button class="btn-save" id="gf-btn-mark" style="background:linear-gradient(135deg,var(--green),#4ade80);" onclick="gfMarkPaid()">✓ Marcar pagado completo</button>
       </div>
     </div>
+  </div>
+
+  <div class="page" id="page-cotchina">
+    <style>
+      .cc-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+      .cc-top .pv-buscar{flex:1;min-width:220px}
+      .cc-cfg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--t2);background:var(--bg2);border:1px solid var(--brd);border-radius:10px;padding:7px 10px}
+      .cc-cfg input{width:64px;background:var(--bg3);border:1px solid var(--brd);color:var(--t1);border-radius:6px;padding:4px 6px;font-size:12px}
+      .cc-veh{background:var(--bg2);border:1px solid var(--brd);border-radius:14px;margin-bottom:12px;overflow:hidden}
+      .cc-vh{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer}
+      .cc-vh:hover{background:var(--bg3)}
+      .cc-vt{font-weight:700;font-size:15px}
+      .cc-vs{font-size:12px;color:var(--t3);margin-top:2px}
+      .cc-vr{margin-left:auto;text-align:right;font-size:12px;color:var(--t2);white-space:nowrap}
+      .cc-vr b{display:block;font-size:15px;color:var(--green)}
+      .cc-ops{padding:4px 12px 12px;display:grid;gap:10px}
+      .cc-op{background:var(--bg3);border:1px solid var(--brd);border-radius:12px;padding:12px;display:grid;grid-template-columns:170px 1fr 230px;gap:14px}
+      .cc-op.elegida{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+      .cc-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;align-content:start}
+      .cc-fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;cursor:zoom-in;background:var(--bg4)}
+      .cc-fotos .cc-nof{grid-column:1/-1;aspect-ratio:16/10;border-radius:8px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--t3);text-align:center;padding:8px}
+      .cc-prov{font-weight:700}
+      .cc-emp{font-size:11px;color:var(--t3);margin-bottom:6px}
+      .cc-inc{font-size:13px;color:var(--t2);line-height:1.45;margin-bottom:6px;white-space:pre-line}
+      .cc-meta{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
+      .cc-chip{background:var(--bg4);border-radius:20px;padding:3px 9px;color:var(--t2)}
+      .cc-chip.warn{background:var(--amberg);color:var(--amber)}
+      .cc-chip.ok{background:var(--greeng);color:var(--green)}
+      .cc-nota{font-size:12px;color:var(--amber);margin-top:6px}
+      .cc-num{font-size:12px;color:var(--t2);display:grid;grid-template-columns:1fr auto;gap:3px 10px}
+      .cc-num b{color:var(--t1);text-align:right}
+      .cc-tot{grid-column:1/-1;border-top:1px solid var(--brd);margin-top:5px;padding-top:6px;display:flex;justify-content:space-between;align-items:baseline}
+      .cc-tot span{font-size:12px;color:var(--t2)}
+      .cc-tot b{font-size:17px;color:var(--green)}
+      .cc-gs{grid-column:1/-1;text-align:right;font-size:13px;color:var(--t1);font-weight:600}
+      .cc-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+      .cc-btns .btn{font-size:11px;padding:5px 9px}
+      .cc-lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9999;cursor:zoom-out}
+      .cc-lb img{max-width:94vw;max-height:92vh;border-radius:10px}
+      @media(max-width:900px){.cc-op{grid-template-columns:1fr}.cc-fotos{grid-template-columns:repeat(4,1fr)}}
+    </style>
+    <div class="cc-top">
+      <input class="pv-buscar" id="cc-buscar" placeholder="🔍 Buscar vehículo, proveedor o pieza…" oninput="ccPintar()">
+      <div class="cc-cfg">
+        ✈️ Flete US$ <input id="cc-flete" type="number" step="0.5" onchange="ccCfg()"> /kg
+        · US$1 = Gs <input id="cc-tc" type="number" step="10" style="width:76px" onchange="ccCfg()">
+        · Margen <input id="cc-margen" type="number" step="5" onchange="ccCfg()"> %
+        · China→CDE <input id="cc-transito" type="number" step="1" placeholder="días" onchange="ccCfg()"> días
+      </div>
+      <button class="btn btn-ghost" onclick="ccCargar()">↻</button>
+    </div>
+    <div id="cc-resumen" style="font-size:13px;color:var(--t2);margin-bottom:12px"></div>
+    <div id="cc-lista"></div>
+    <div class="cc-lb" id="cc-lb" onclick="this.style.display='none'"><img id="cc-lb-img" alt=""></div>
   </div>
 
   <div class="page" id="page-mapasistema">
@@ -10992,7 +11047,7 @@ function showPage(id, el){
   document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
   document.getElementById('page-'+id).classList.add('active');
   if(el) el.classList.add('active');
-  const titles = {control:'Centro de <span>Control</span>',kanban:'Tablero <span>Kanban</span>',financiero:'Control <span>Financiero</span>',finanalisis:'Control <span>Financiero</span>',fincaja:'Control <span>Financiero</span>',clientes:'Base de <span>Clientes</span>',proveedores:'<span>Proveedores</span>',config:'<span>Configuración</span>',mapa:'Mapa <span>Mundial</span>',catalogo:'Base de <span>Precios</span>',inventario:'<span>Inventario</span>',mapasistema:'Mapa del <span>sistema</span>',contenido:'<span>Contenido</span> · Instagram',tiendaweb:'Tienda <span>web</span>',asistente:'Asistente <span>Gonbel</span>'};
+  const titles = {control:'Centro de <span>Control</span>',kanban:'Tablero <span>Kanban</span>',financiero:'Control <span>Financiero</span>',finanalisis:'Control <span>Financiero</span>',fincaja:'Control <span>Financiero</span>',clientes:'Base de <span>Clientes</span>',proveedores:'<span>Proveedores</span>',config:'<span>Configuración</span>',mapa:'Mapa <span>Mundial</span>',catalogo:'Base de <span>Precios</span>',inventario:'<span>Inventario</span>',mapasistema:'Mapa del <span>sistema</span>',contenido:'<span>Contenido</span> · Instagram',tiendaweb:'Tienda <span>web</span>',asistente:'Asistente <span>Gonbel</span>',cotchina:'Cotizaciones <span>China</span>'};
   const pt = document.getElementById('page-title'); if(pt) pt.innerHTML = titles[id]||id;
   if(id==='control') renderControl();
   if(id==='gonbelfin') renderGonbelFin();
@@ -11000,11 +11055,164 @@ function showPage(id, el){
   if(id==='clientes') renderClientes();
   if(id==='proveedores') renderProveedores();
   if(id==='inventario') invCargar();
+  if(id==='cotchina') ccCargar();
   if(id==='mapasistema') msPintar();
   if(id==='contenido') ctCargar();
   if(id==='tiendaweb') tnCargar();
   if(id==='asistente'){ jvPintar(); jvCargar(false); }
   if(id==='whatsapp'){ waCargar(true); waIniciarPolling(); }
+}
+
+// ══════ COTIZACIONES CHINA ══════
+// Una ficha por vehículo (consulta). Dentro, cada opción de proveedor con fotos, qué incluye,
+// precio + envío a Shenzhen + flete aéreo (peso × US$/kg) = costo puesto, en US$ y Gs.
+// Botones para copiar el costo y un texto de presupuesto listo para el cliente.
+let CC = [], CC_ABIERTO = {}, CC_CFG = {flete:32, tc:6500, margen:30, transito:''};
+async function ccCargar(){
+  try {
+    const cfg = await sbFetch('/rest/v1/tienda_config?clave=in.(flete_china_usd_kg,tc_usd_gs,cc_margen,cc_transito_dias)&select=clave,valor') || [];
+    cfg.forEach(c=>{
+      if(c.clave==='flete_china_usd_kg') CC_CFG.flete = parseFloat(c.valor)||32;
+      if(c.clave==='tc_usd_gs') CC_CFG.tc = parseFloat(c.valor)||6500;
+      if(c.clave==='cc_margen') CC_CFG.margen = parseFloat(c.valor)||30;
+      if(c.clave==='cc_transito_dias') CC_CFG.transito = c.valor||'';
+    });
+    CC = await sbFetch('/rest/v1/cotizaciones_china?order=vehiculo.asc,created_at.asc&limit=1000') || [];
+  } catch(e){ CC = []; showToast('No se pudieron cargar las cotizaciones','error'); }
+  const s=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
+  s('cc-flete',CC_CFG.flete); s('cc-tc',CC_CFG.tc); s('cc-margen',CC_CFG.margen); s('cc-transito',CC_CFG.transito);
+  ccPintar();
+}
+async function ccCfg(){
+  const g=id=>document.getElementById(id).value;
+  CC_CFG.flete = parseFloat(g('cc-flete'))||32; CC_CFG.tc = parseFloat(g('cc-tc'))||6500;
+  CC_CFG.margen = parseFloat(g('cc-margen'))||0; CC_CFG.transito = g('cc-transito')||'';
+  ccPintar();
+  const up = [['flete_china_usd_kg',CC_CFG.flete],['tc_usd_gs',CC_CFG.tc],['cc_margen',CC_CFG.margen],['cc_transito_dias',CC_CFG.transito]]
+    .map(([clave,valor])=>({clave, valor:String(valor)}));
+  try { await sbFetch('/rest/v1/tienda_config?on_conflict=clave','POST',up,{'Prefer':'resolution=merge-duplicates,return=minimal'}); } catch(e){}
+}
+function ccNum(v){ return (v===null||v===undefined||v==='') ? null : Number(v); }
+function ccCalc(c){
+  const precio = ccNum(c.precio_usd), envio = ccNum(c.envio_shenzhen_usd)||0, peso = ccNum(c.peso_kg);
+  const flete = peso!=null ? peso*CC_CFG.flete : null;
+  const total = (precio!=null && flete!=null) ? precio+envio+flete : null;
+  const gs = total!=null ? Math.round(total*CC_CFG.tc/1000)*1000 : null;
+  const venta = gs!=null ? Math.round(gs*(1+CC_CFG.margen/100)/10000)*10000 : null;
+  const falta = [];
+  if(precio==null) falta.push('precio'); if(peso==null) falta.push('peso');
+  if(!(c.fotos||[]).length) falta.push('fotos');
+  return {precio, envio, peso, flete, total, gs, venta, falta};
+}
+function ccUsd(n){ return n==null ? '—' : 'US$ ' + Number(n).toLocaleString('es-PY',{maximumFractionDigits:0}); }
+function ccGsF(n){ return n==null ? '—' : 'Gs ' + Number(n).toLocaleString('es-PY'); }
+function ccPintar(){
+  const box = document.getElementById('cc-lista'); if(!box) return;
+  const q = (document.getElementById('cc-buscar').value||'').toLowerCase();
+  const grupos = {};
+  CC.forEach(c=>{
+    const txt = [c.vehiculo,c.opcion,c.proveedor,c.empresa,c.incluye,c.notas].join(' ').toLowerCase();
+    if(q && !txt.includes(q)) return;
+    const k = c.vehiculo; (grupos[k] = grupos[k] || []).push(c);
+  });
+  const keys = Object.keys(grupos);
+  const conPrecio = CC.filter(c=>ccCalc(c).total!=null).length;
+  document.getElementById('cc-resumen').innerHTML = `<b>${keys.length}</b> vehículos · <b>${CC.length}</b> opciones de proveedores · <b style="color:var(--green)">${conPrecio}</b> con costo puesto completo`;
+  if(!keys.length){ box.innerHTML = '<div style="padding:30px;text-align:center;color:var(--t3)">Todavía no hay cotizaciones cargadas.</div>'; return; }
+  box.innerHTML = keys.map(k=>{
+    const ops = grupos[k];
+    const tots = ops.map(o=>ccCalc(o)).filter(x=>x.total!=null).map(x=>x.total);
+    const mejor = tots.length ? Math.min(...tots) : null;
+    const elegida = ops.find(o=>o.elegida);
+    const abierto = CC_ABIERTO[k] !== false;
+    const oid = ops.find(o=>o.order_id)?.order_id;
+    return `<div class="cc-veh">
+      <div class="cc-vh" onclick="ccToggle('${esc(k).replace(/'/g,"\\'")}')">
+        <span style="font-size:18px">${abierto?'▾':'▸'}</span>
+        <div><div class="cc-vt">${esc(k)}</div>
+        <div class="cc-vs">${ops.length} opción${ops.length===1?'':'es'}${elegida?' · ⭐ elegida: '+esc(elegida.proveedor||''):''}${oid?' · <a href="#" onclick="event.stopPropagation();openOrder('+oid+');return false;" style="color:var(--blue)">ver pedido</a>':''}</div></div>
+        <div class="cc-vr">${mejor!=null?'Mejor costo puesto<b>'+ccUsd(mejor)+'</b>'+ccGsF(Math.round(mejor*CC_CFG.tc/1000)*1000):'<span style="color:var(--amber)">esperando precios</span>'}</div>
+      </div>
+      ${abierto?'<div class="cc-ops">'+ops.map(ccOpcion).join('')+'</div>':''}
+    </div>`;
+  }).join('');
+}
+function ccToggle(k){ CC_ABIERTO[k] = CC_ABIERTO[k]===false; ccPintar(); }
+function ccOpcion(c){
+  const x = ccCalc(c);
+  const fotos = (c.fotos||[]).filter(Boolean);
+  const fh = fotos.length ? fotos.slice(0,4).map(u=>`<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" onclick="ccFoto('${esc(u)}')" onerror="this.style.display='none'">`).join('')
+    : `<div class="cc-nof">📷 Fotos pedidas al proveedor${c.link?'<br><a href="'+esc(c.link)+'" target="_blank" style="color:var(--blue)">ver publicación</a>':''}</div>`;
+  const estado = {cotizado:['ok','Cotizado'], esperando:['warn','Esperando datos'], descartado:['','Descartado']}[c.estado] || ['',c.estado||''];
+  return `<div class="cc-op ${c.elegida?'elegida':''}">
+    <div class="cc-fotos">${fh}${fotos.length>4?'<div class="cc-nof" style="aspect-ratio:auto">+'+(fotos.length-4)+' fotos</div>':''}</div>
+    <div>
+      <div class="cc-prov">${c.elegida?'⭐ ':''}${esc(c.opcion||'Opción')} · ${esc(c.proveedor||'')}</div>
+      <div class="cc-emp">${esc(c.empresa||'')} · ${esc(c.plataforma||'')}</div>
+      <div class="cc-inc">${esc(c.incluye||'')}</div>
+      <div class="cc-meta">
+        <span class="cc-chip ${estado[0]}">${esc(estado[1])}</span>
+        ${c.material?'<span class="cc-chip">'+esc(c.material)+'</span>':''}
+        ${c.medidas?'<span class="cc-chip">📦 '+esc(c.medidas)+'</span>':''}
+        <span class="cc-chip ${c.plazo?'':'warn'}">⏱ ${c.plazo?esc(c.plazo):'plazo: falta'}</span>
+        ${x.falta.length?'<span class="cc-chip warn">Falta: '+x.falta.join(', ')+'</span>':''}
+      </div>
+      ${c.notas?'<div class="cc-nota">'+esc(c.notas)+'</div>':''}
+      <div class="cc-btns">
+        ${c.link?'<a class="btn btn-ghost" href="'+esc(c.link)+'" target="_blank">🔗 Publicación</a>':''}
+        <button class="btn btn-ghost" onclick="ccElegir(${c.id})">${c.elegida?'☆ Quitar elegida':'⭐ Elegir'}</button>
+        <button class="btn btn-ghost" onclick="ccEditar(${c.id})">✏️ Editar</button>
+      </div>
+    </div>
+    <div>
+      <div class="cc-num">
+        <span>Precio proveedor</span><b>${ccUsd(x.precio)}</b>
+        <span>Envío a Shenzhen</span><b>${ccUsd(x.envio)}</b>
+        <span>Flete aéreo (${x.peso!=null?x.peso+' kg':'? kg'} × ${CC_CFG.flete})</span><b>${ccUsd(x.flete)}</b>
+        <div class="cc-tot"><span>Costo puesto</span><b>${ccUsd(x.total)}</b></div>
+        <div class="cc-gs">${ccGsF(x.gs)}</div>
+        <span style="margin-top:4px">Venta sugerida (+${CC_CFG.margen}%)</span><b style="margin-top:4px;color:var(--blue)">${ccGsF(x.venta)}</b>
+      </div>
+      <div class="cc-btns">
+        <button class="btn btn-ghost" onclick="ccCopiar(${c.id},'costo')">📋 Costo</button>
+        <button class="btn btn-primary" onclick="ccCopiar(${c.id},'presu')">📋 Presupuesto</button>
+      </div>
+    </div>
+  </div>`;
+}
+function ccFoto(u){ document.getElementById('cc-lb-img').src = u; document.getElementById('cc-lb').style.display = 'flex'; }
+function ccCopiar(id, modo){
+  const c = CC.find(o=>o.id===id); if(!c) return;
+  const x = ccCalc(c);
+  let t;
+  if(modo==='costo'){
+    t = `${c.vehiculo} — ${c.opcion||''} (${c.proveedor||''})\nPrecio ${ccUsd(x.precio)} + envío ${ccUsd(x.envio)} + flete ${ccUsd(x.flete)} = ${ccUsd(x.total)} · ${ccGsF(x.gs)}`;
+  } else {
+    const dias = c.plazo ? (c.plazo + (CC_CFG.transito? ' + '+CC_CFG.transito+' días de envío a CDE' : '')) : '';
+    t = `*${c.vehiculo}*\n${c.opcion||''}\n\nIncluye: ${c.incluye||''}${c.material?'\nMaterial: '+c.material:''}\n\n💰 Precio: ${x.venta!=null?ccGsF(x.venta):'a confirmar'}${dias?'\n⏱ Entrega estimada: '+dias:''}\n\nGonbel Imports · Ciudad del Este`;
+  }
+  navigator.clipboard.writeText(t).then(()=>showToast('📋 Copiado','success')).catch(()=>{ prompt('Copiá el texto:', t); });
+}
+async function ccElegir(id){
+  const c = CC.find(o=>o.id===id); if(!c) return;
+  c.elegida = !c.elegida; ccPintar();
+  try { await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',{elegida:c.elegida, updated_at:new Date().toISOString()},{'Prefer':'return=minimal'}); }
+  catch(e){ showToast('No se pudo guardar','error'); }
+}
+async function ccEditar(id){
+  const c = CC.find(o=>o.id===id); if(!c) return;
+  const campos = [['precio_usd','Precio proveedor (US$)'],['envio_shenzhen_usd','Envío a Shenzhen (US$)'],['peso_kg','Peso (kg)'],['plazo','Plazo (ej: 7 días producción + 3 a Shenzhen)'],['incluye','Qué incluye'],['notas','Notas']];
+  const cambios = {};
+  for(const [k,label] of campos){
+    const v = prompt(label + ':', c[k]==null?'':c[k]);
+    if(v===null) return;
+    const nv = ['precio_usd','envio_shenzhen_usd','peso_kg'].includes(k) ? (v.trim()===''?null:Number(v.replace(',','.'))) : v;
+    if(nv !== c[k]) cambios[k] = nv;
+  }
+  if(!Object.keys(cambios).length) return;
+  Object.assign(c, cambios); ccPintar();
+  try { await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',Object.assign({updated_at:new Date().toISOString()},cambios),{'Prefer':'return=minimal'}); showToast('Guardado','success'); }
+  catch(e){ showToast('No se pudo guardar','error'); }
 }
 
 // ══════ ASISTENTE GONBEL (centro de mando) ══════
