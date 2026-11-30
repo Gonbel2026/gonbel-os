@@ -1882,6 +1882,10 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
 
   <!-- PAGE: KANBAN -->
   <div class="page" id="page-kanban">
+    <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px;background:var(--bg2);border:1px solid var(--brd);border-radius:12px;padding:9px 12px;">
+      <div id="vend-filtro" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
+      <div id="canal-filtro" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
+    </div>
     <div id="mi-dia"></div>
     <div class="stats-row" id="stats-row" style="grid-template-columns:repeat(4,1fr);">
       <div class="stat s-blue"><span class="stat-icon">📥</span><div class="stat-val" id="stat-total">—</div><div class="stat-lbl">Pedidos activos</div></div>
@@ -1894,7 +1898,6 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       </div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:9px;flex-wrap:wrap;align-items:center;">
-      <div id="vend-filtro" style="display:flex;gap:4px;align-items:center;margin-right:auto;flex-wrap:wrap;"></div>
       <button type="button" class="btn btn-ghost" style="padding:7px 13px;font-size:12.5px;" onclick="plegarTodas(true)">▲ Plegar todas</button>
       <button type="button" class="btn btn-ghost" style="padding:7px 13px;font-size:12.5px;" onclick="plegarTodas(false)">▼ Abrir todas</button>
     </div>
@@ -3368,6 +3371,12 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
           🚗 Guardar este vehículo en la ficha del cliente
         </button>
       </div>
+    </div>
+
+    <!-- Cotizaciones China de este pedido -->
+    <div class="modal-section mtab-pane" data-tab="piezas" id="cc-modal-sec" style="display:none">
+      <div class="modal-sec-title">🇨🇳 Cotizaciones de proveedores</div>
+      <div id="cc-modal-lista"></div>
     </div>
 
     <!-- Piezas -->
@@ -9178,6 +9187,37 @@ function vendedorDeUsuario(){
   if(n.startsWith('alexis')) return 'Alexis';
   return '';
 }
+
+// ── FILTRO POR CANAL (Lucas 30/11): Mercado Livre / China / eBay-EE.UU. / Local ──
+// Usa orders.canal si está cargado; si no, lo deduce de las piezas (proveedor, nº de compra, moneda).
+let filtroCanal = ''; try { filtroCanal = localStorage.getItem('gonbel_filtro_canal') || ''; } catch(e){}
+const CANALES = [['ml','🟡 Mercado Livre','#ffd60a'],['china','🇨🇳 China','#ff6a00'],['ebay','🇺🇸 eBay / EE.UU.','#3b8eff'],['local','🏪 Local','#22d97a']];
+function canalDe(o){
+  if(!o) return '';
+  if(o.canal) return o.canal;
+  let items = []; try { items = typeof o.piezas_items === 'string' ? JSON.parse(o.piezas_items) : (o.piezas_items||[]); } catch(e){}
+  const t = (items||[]).map(it=>[it.pr,it.proveedorManual,it.nc,it.linkCompra].filter(Boolean).join(' ')).join(' ') + ' ' + [o.proveedor1,o.proveedor2].filter(Boolean).join(' ');
+  if(/alibaba|aliexpress|china|made-in-china|global ?sources/i.test(t)) return 'china';
+  if(/ebay|amazon|rockauto|fcp|miami|usa|ee\.?\s?uu|\b\d{2}-\d{5}-\d{5}\b/i.test(t) || (items||[]).some(it=>String(it.mon||'').toLowerCase()==='usd')) return 'ebay';
+  if(/mercado ?livre|\bml\b|ml \d|brasil|foz|ferro/i.test(t)) return 'ml';
+  if(/local|stock|inventario|cde|desarme/i.test(t)) return 'local';
+  return '';
+}
+function pasaCanal(o){ return !filtroCanal || canalDe(o) === filtroCanal || (filtroCanal==='__sin' && !canalDe(o)); }
+function setFiltroCanal(v){ filtroCanal = (filtroCanal === v) ? '' : v; try { localStorage.setItem('gonbel_filtro_canal', filtroCanal); } catch(e){} renderKanban(); }
+function pintarFiltroCanal(){
+  const box = document.getElementById('canal-filtro'); if(!box) return;
+  const act = orders.filter(o=>!o.archivado && pasaVendedor(o) && o.estado!=='entregado');
+  const n = c => act.filter(o=>canalDe(o)===c).length;
+  const btn = (v, txt, color, cnt) => {
+    const on = filtroCanal === v;
+    return `<button type="button" class="btn btn-ghost" onclick="setFiltroCanal('${v}')" style="padding:6px 11px;font-size:12px;${on?`background:${color}33;color:${color};border-color:${color};font-weight:800;`:''}">${txt}${cnt!=null?' <span style="opacity:.7">'+cnt+'</span>':''}</button>`;
+  };
+  box.innerHTML = '<span style="font-size:12px;color:var(--t3);margin-right:2px;">Canal:</span>'
+    + btn('', 'Todos', '#22d97a', null)
+    + CANALES.map(([v,t,c]) => btn(v, t, c, n(v))).join('')
+    + btn('__sin', 'Sin canal', '#8399b8', act.filter(o=>!canalDe(o)).length);
+}
 function setFiltroVendedor(v){
   filtroVendedor = (filtroVendedor === v) ? '' : v;
   try { localStorage.setItem('gonbel_filtro_vend', filtroVendedor); } catch(e){}
@@ -9214,9 +9254,10 @@ function renderKanban(){
   board.innerHTML = '';
   let total = 0;
   try { pintarFiltroVendedor(); } catch(e){}
+  try { pintarFiltroCanal(); } catch(e){}
   try { miDiaPintar(); } catch(e){}
   COLUMNS.forEach(col => {
-    const colOrders = orders.filter(o => o.estado === col.id && !o.archivado && pasaVendedor(o) && coincide(o, kBuscar[col.id]));
+    const colOrders = orders.filter(o => o.estado === col.id && !o.archivado && pasaVendedor(o) && pasaCanal(o) && coincide(o, kBuscar[col.id]));
     total += colOrders.length;
     const colEl = document.createElement('div');
     colEl.className = 'k-col' + (plegadas[col.id] ? ' plegada' : '');
@@ -9681,6 +9722,7 @@ function openOrder(id){
   setMTab('piezas');
   try{ pintarResumenModal(); }catch(e){}
   if(o.id) opCargar(o.id);
+  try{ ccModal(o.id); }catch(e){}
   document.getElementById('modal-overlay').classList.add('open');
 }
 
@@ -11180,6 +11222,18 @@ function ccOpcion(c){
     </div>
   </div>`;
 }
+function ccModalRefrescar(){ try { const sec=document.getElementById('cc-modal-sec'); if(currentOrder && sec && sec.style.display!=='none') ccModal(currentOrder.id); } catch(e){} }
+async function ccModal(orderId){
+  const sec = document.getElementById('cc-modal-sec'), box = document.getElementById('cc-modal-lista');
+  if(!sec || !box) return;
+  sec.style.display = 'none'; box.innerHTML = '';
+  let rows = [];
+  try { rows = await sbFetch('/rest/v1/cotizaciones_china?order_id=eq.'+orderId+'&order=created_at.asc') || []; } catch(e){ return; }
+  if(!rows.length) return;
+  rows.forEach(r=>{ const i = CC.findIndex(x=>x.id===r.id); if(i>=0) CC[i]=r; else CC.push(r); });
+  sec.style.display = '';
+  box.innerHTML = '<div style="display:grid;gap:10px">' + rows.map(ccOpcion).join('') + '</div>';
+}
 function ccFoto(u){ document.getElementById('cc-lb-img').src = u; document.getElementById('cc-lb').style.display = 'flex'; }
 function ccCopiar(id, modo){
   const c = CC.find(o=>o.id===id); if(!c) return;
@@ -11195,7 +11249,7 @@ function ccCopiar(id, modo){
 }
 async function ccElegir(id){
   const c = CC.find(o=>o.id===id); if(!c) return;
-  c.elegida = !c.elegida; ccPintar();
+  c.elegida = !c.elegida; ccPintar(); ccModalRefrescar();
   try { await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',{elegida:c.elegida, updated_at:new Date().toISOString()},{'Prefer':'return=minimal'}); }
   catch(e){ showToast('No se pudo guardar','error'); }
 }
@@ -11210,7 +11264,7 @@ async function ccEditar(id){
     if(nv !== c[k]) cambios[k] = nv;
   }
   if(!Object.keys(cambios).length) return;
-  Object.assign(c, cambios); ccPintar();
+  Object.assign(c, cambios); ccPintar(); ccModalRefrescar();
   try { await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',Object.assign({updated_at:new Date().toISOString()},cambios),{'Prefer':'return=minimal'}); showToast('Guardado','success'); }
   catch(e){ showToast('No se pudo guardar','error'); }
 }
