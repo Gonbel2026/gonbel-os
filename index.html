@@ -2425,7 +2425,9 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       .cc-vr{margin-left:auto;text-align:right;font-size:12px;color:var(--t2);white-space:nowrap}
       .cc-vr b{display:block;font-size:15px;color:var(--green)}
       .cc-ops{padding:4px 12px 12px;display:grid;gap:10px}
-      .cc-op{background:var(--bg3);border:1px solid var(--brd);border-radius:12px;padding:12px;display:grid;grid-template-columns:170px 1fr 230px;gap:14px}
+      .cc-op{position:relative;background:var(--bg3);border:1px solid var(--brd);border-radius:12px;padding:12px 44px 12px 12px;display:grid;grid-template-columns:170px 1fr 230px;gap:14px}
+      .cc-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);color:var(--t2);font-size:15px;line-height:1;cursor:pointer;z-index:2}
+      .cc-x:hover{background:var(--red);color:#fff;border-color:var(--red)}
       .cc-op.elegida{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
       .cc-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;align-content:start}
       .cc-fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;cursor:zoom-in;background:var(--bg4)}
@@ -11256,7 +11258,7 @@ async function ccCargar(){
       if(c.clave==='cc_margen') CC_CFG.margen = parseFloat(c.valor)||30;
       if(c.clave==='cc_transito_dias') CC_CFG.transito = c.valor||'';
     });
-    CC = await sbFetch('/rest/v1/cotizaciones_china?order=vehiculo.asc,created_at.asc&limit=1000') || [];
+    CC = await sbFetch('/rest/v1/cotizaciones_china?estado=neq.descartado&order=vehiculo.asc,created_at.asc&limit=1000') || [];
   } catch(e){ CC = []; showToast('No se pudieron cargar las cotizaciones','error'); }
   const s=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
   s('cc-flete',CC_CFG.flete); s('cc-tc',CC_CFG.tc); s('cc-margen',CC_CFG.margen); s('cc-transito',CC_CFG.transito);
@@ -11325,6 +11327,7 @@ function ccOpcion(c){
     : `<div class="cc-nof">📷 Fotos pedidas al proveedor${c.link?'<br><a href="'+esc(c.link)+'" target="_blank" style="color:var(--blue)">ver publicación</a>':''}</div>`;
   const estado = {cotizado:['ok','Cotizado'], esperando:['warn','Esperando datos'], descartado:['','Descartado']}[c.estado] || ['',c.estado||''];
   return `<div class="cc-op ${c.elegida?'elegida':''}">
+    <button type="button" class="cc-x" title="Descartar esta opción" onclick="ccDescartar(${c.id})">✕</button>
     <div class="cc-fotos">${fh}${fotos.length>4?'<div class="cc-nof" style="aspect-ratio:auto;cursor:pointer" onclick="ccFotoN('+c.id+',4)">+'+(fotos.length-4)+' fotos</div>':''}</div>
     <div>
       <div class="cc-prov">${c.elegida?'⭐ ':''}${esc(c.opcion||'Opción')} · ${esc(c.proveedor||'')}</div>
@@ -11367,7 +11370,7 @@ async function ccModal(orderId){
   if(!sec || !box) return;
   sec.style.display = 'none'; box.innerHTML = '';
   let rows = [];
-  try { rows = await sbFetch('/rest/v1/cotizaciones_china?order_id=eq.'+orderId+'&order=created_at.asc') || []; } catch(e){ return; }
+  try { rows = await sbFetch('/rest/v1/cotizaciones_china?order_id=eq.'+orderId+'&estado=neq.descartado&order=created_at.asc') || []; } catch(e){ return; }
   if(!rows.length) return;
   rows.forEach(r=>{ const i = CC.findIndex(x=>x.id===r.id); if(i>=0) CC[i]=r; else CC.push(r); });
   sec.style.display = '';
@@ -11398,6 +11401,16 @@ function ccCopiar(id, modo){
   }
   navigator.clipboard.writeText(t).then(()=>showToast('📋 Copiado','success')).catch(()=>{ if(modo!=='presu-wa') prompt('Copiá el texto:', t); });
   return t;
+}
+async function ccDescartar(id){
+  const c = CC.find(o=>o.id===id);
+  if(!confirm('¿Descartar '+((c&&c.opcion)||'esta opción')+(c&&c.proveedor?' de '+c.proveedor:'')+'?\nDeja de aparecer en Cotizaciones China.')) return;
+  try {
+    await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',{estado:'descartado', updated_at:new Date().toISOString()},{'Prefer':'return=minimal'});
+    CC = CC.filter(o=>o.id!==id);
+    ccPintar(); ccModalRefrescar();
+    showToast('Opción descartada','success');
+  } catch(e){ showToast('No se pudo descartar','error'); }
 }
 async function ccElegir(id){
   const c = CC.find(o=>o.id===id); if(!c) return;
