@@ -11248,7 +11248,7 @@ function showPage(id, el){
 // Una ficha por vehículo (consulta). Dentro, cada opción de proveedor con fotos, qué incluye,
 // precio + envío a Shenzhen + flete aéreo (peso × US$/kg) = costo puesto, en US$ y Gs.
 // Botones para copiar el costo y un texto de presupuesto listo para el cliente.
-let CC = [], CC_ABIERTO = {}, CC_CFG = {flete:32, tc:6500, margen:30, transito:''};
+let CC = [], CC_ABIERTO = {}, CC_CFG = {flete:32, fleteMiami:50, tc:6500, margen:30, transito:''};
 async function ccCargar(){
   try {
     const cfg = await sbFetch('/rest/v1/tienda_config?clave=in.(flete_china_usd_kg,tc_usd_gs,cc_margen,cc_transito_dias)&select=clave,valor') || [];
@@ -11274,9 +11274,13 @@ async function ccCfg(){
   try { await sbFetch('/rest/v1/tienda_config?on_conflict=clave','POST',up,{'Prefer':'resolution=merge-duplicates,return=minimal'}); } catch(e){}
 }
 function ccNum(v){ return (v===null||v===undefined||v==='') ? null : Number(v); }
+// AliExpress se compra con entrega en Miami: courier Miami→Paraguay fijo (pantallas/tableros ~2 kg)
+function ccEsMiami(c){ return /aliexpress/i.test(c.plataforma||''); }
 function ccCalc(c){
-  const precio = ccNum(c.precio_usd), envio = ccNum(c.envio_shenzhen_usd)||0, peso = ccNum(c.peso_kg);
-  const flete = peso!=null ? peso*CC_CFG.flete : null;
+  const precio = ccNum(c.precio_usd), envio = ccNum(c.envio_shenzhen_usd)||0;
+  const miami = ccEsMiami(c);
+  const peso = miami ? 2 : ccNum(c.peso_kg);
+  const flete = miami ? CC_CFG.fleteMiami : (peso!=null ? peso*CC_CFG.flete : null);
   const total = (precio!=null && flete!=null) ? precio+envio+flete : null;
   const gs = total!=null ? Math.round(total*CC_CFG.tc/1000)*1000 : null;
   const venta = gs!=null ? Math.round(gs*(1+CC_CFG.margen/100)/10000)*10000 : null;
@@ -11350,8 +11354,11 @@ function ccOpcion(c){
     <div>
       <div class="cc-num">
         <span>Precio proveedor</span><b>${ccUsd(x.precio)}</b>
-        <span>Envío a Shenzhen</span><b>${ccUsd(x.envio)}</b>
-        <span>Flete aéreo (${x.peso!=null?x.peso+' kg':'? kg'} × ${CC_CFG.flete})</span><b>${ccUsd(x.flete)}</b>
+        ${ccEsMiami(c)
+          ? `<span>Envío a Miami</span><b>${ccUsd(x.envio)}</b>
+        <span>Courier Miami→PY</span><b>${ccUsd(x.flete)}</b>`
+          : `<span>Envío a Shenzhen</span><b>${ccUsd(x.envio)}</b>
+        <span>Flete aéreo (${x.peso!=null?x.peso+' kg':'? kg'} × ${CC_CFG.flete})</span><b>${ccUsd(x.flete)}</b>`}
         <div class="cc-tot"><span>Costo puesto</span><b>${ccUsd(x.total)}</b></div>
         <div class="cc-gs">${ccGsF(x.gs)}</div>
         <span style="margin-top:4px">Venta sugerida (+${CC_CFG.margen}%)</span><b style="margin-top:4px;color:var(--blue)">${ccGsF(x.venta)}</b>
