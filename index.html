@@ -3216,18 +3216,17 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     <button class="modal-close" onclick="closeModal()">✕ Cerrar</button>
   </div>
   <div class="mtabs" id="mtabs">
-    <button type="button" class="mtab-btn active" data-t="resumen" onclick="setMTab('resumen')">📋 Resumen</button>
-    <button type="button" class="mtab-btn" data-t="piezas" onclick="setMTab('piezas')">📦 Piezas <span class="mtab-badge" id="mtb-piezas">0</span></button>
+    <button type="button" class="mtab-btn active" data-t="piezas" onclick="setMTab('piezas')">📦 Pedido <span class="mtab-badge" id="mtb-piezas">0</span></button>
     <button type="button" class="mtab-btn" data-t="financiero" onclick="setMTab('financiero')">💰 Financiero <span class="mtab-badge" id="mtb-fin"></span></button>
-    <button type="button" class="mtab-btn" data-t="envio" onclick="setMTab('envio')">🚚 Envío</button>
-    <button type="button" class="mtab-btn" data-t="historial" onclick="setMTab('historial')" id="mtb-hist-btn">📜 Historial</button>
+    <button type="button" class="mtab-btn" data-t="cliente" onclick="setMTab('cliente')">👤 Cliente</button>
+    <button type="button" class="mtab-btn" data-t="vehiculo" onclick="setMTab('vehiculo')">🚗 Vehículo</button>
     <button type="button" class="mtab-btn" data-t="todo" onclick="setMTab('todo')">👁 Ver todo</button>
   </div>
   <div class="msum" id="msum"></div>
   <div class="modal-body">
 
     <!-- Estado -->
-    <div class="modal-section mtab-pane" data-tab="resumen">
+    <div class="modal-section mtab-pane" data-tab="piezas">
       <div class="modal-sec-title">Estado del pedido</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <select class="move-select" id="modal-estado" onchange="updateCardColor()">
@@ -3251,7 +3250,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     <div id="modal-avisos" style="display:none;margin:0 0 4px;"></div>
 
     <!-- Cliente -->
-    <div class="modal-section mtab-pane" data-tab="resumen">
+    <div class="modal-section mtab-pane" data-tab="cliente">
       <div class="modal-sec-title">👤 Datos del Cliente</div>
 
       <!-- ID Cliente search -->
@@ -3292,7 +3291,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     </div>
 
     <!-- Vehículo -->
-    <div class="modal-section mtab-pane" data-tab="resumen">
+    <div class="modal-section mtab-pane" data-tab="vehiculo">
       <div class="modal-sec-title">🚗 Datos del Vehículo</div>
       <div id="vp-picker" class="vp-wrap" style="display:none;"></div>
       <div class="form-grid cols3">
@@ -3323,7 +3322,8 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
         <label>Piezas solicitadas <span style="color:var(--t3);font-weight:400;text-transform:none;letter-spacing:0;">— clic para ampliar ⤢</span></label>
         <textarea id="f-piezas" readonly onclick="openBigEdit('f-piezas','📦 Piezas solicitadas')" style="cursor:pointer;font-size:14px;line-height:1.6;" placeholder="Clic acá para escribir en ventana grande..."></textarea>
       </div>
-      <div class="field full">
+      <button type="button" id="notas-add" class="btn btn-ghost" style="display:none;height:30px;font-size:12px;align-self:flex-start;" onclick="openBigEdit('f-notas','📝 Notas internas')">📝 Agregar nota interna</button>
+      <div class="field full" id="notas-field">
         <label>Notas internas <span style="color:var(--t3);font-weight:400;text-transform:none;letter-spacing:0;">— clic para ampliar ⤢</span></label>
         <textarea id="f-notas" readonly onclick="openBigEdit('f-notas','📝 Notas internas')" style="min-height:50px;cursor:pointer;font-size:14px;line-height:1.6;" placeholder="Clic acá para escribir en ventana grande..."></textarea>
       </div>
@@ -3435,35 +3435,33 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
           <div class="fin-card"><label>Valor Pagado</label><input id="f-pagado" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoneyInput(this);calcMargen()"></div>
           <div class="fin-card"><label>Fecha de Pago</label><input id="f-fecha-pago" type="date"></div>
           <div class="fin-card"><label>Costo de Envío</label><input id="f-costo-envio" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoneyInput(this);calcMargen()"></div>
-          <div class="fin-card" style="grid-column:1/-1;background:rgba(245,166,35,.06);border-color:rgba(245,166,35,.2);"><label style="color:var(--amber)">📅 Fecha de cobro acordada con el cliente</label><input id="f-fecha-cobro" type="date"></div>
+          <div class="fin-card" id="fecha-cobro-card" style="grid-column:1/-1;background:rgba(245,166,35,.06);border-color:rgba(245,166,35,.2);"><label style="color:var(--amber)">📅 Fecha de cobro acordada con el cliente</label><input id="f-fecha-cobro" type="date"></div>
         </div>
-        <label style="display:flex;align-items:center;gap:12px;background:rgba(34,217,122,.06);border:1px solid rgba(34,217,122,.2);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all .15s;" 
-          onmouseover="this.style.background='rgba(34,217,122,.12)'" onmouseout="this.style.background='rgba(34,217,122,.06)'">
-        <div style="background:rgba(120,170,255,.06);border:1px solid rgba(120,170,255,.22);border-radius:11px;padding:13px;margin-bottom:10px;">
-          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:10px;">
-            <input type="checkbox" id="f-flete-req" style="width:17px;height:17px;accent-color:var(--blue);"><span style="font-size:12.5px;font-weight:700;color:var(--blue);">Requiere costo courier al pasar a Listo para Envio</span>
+        <div style="background:rgba(120,170,255,.05);border:1px solid rgba(120,170,255,.18);border-radius:11px;padding:10px 13px;">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="f-flete-req" onchange="fleteReqUI()" style="width:17px;height:17px;accent-color:var(--blue);"><span style="font-size:12.5px;font-weight:700;color:var(--blue);">🚚 Lleva costo de courier</span>
           </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+          <div id="flete-det" style="display:none;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px;">
             <div><label style="font-size:11px;color:var(--t3);">Costo courier (Gs)</label><input id="f-flete-gs" type="text" inputmode="numeric" placeholder="0" class="inp inp-mon" style="margin-top:4px;"></div>
             <div><label style="font-size:11px;color:var(--t3);">Detalle</label><input id="f-flete-nota" type="text" placeholder="Ej: DHL 2.3 kg" class="inp" style="margin-top:4px;"></div>
             <div style="grid-column:1/-1;"><label style="font-size:11px;color:var(--t3);">¿De qué cuenta salió el pago del courier? *</label><select id="f-flete-bill" class="inp" style="margin-top:4px;"><option value="">— Elegir cuenta —</option></select></div>
           </div>
         </div>
+        <label style="display:flex;align-items:center;gap:12px;background:rgba(34,217,122,.06);border:1px solid rgba(34,217,122,.2);border-radius:12px;padding:10px 14px;cursor:pointer;">
           <input type="checkbox" id="f-pagado-completo" onchange="pagadoCompletoToggle()" style="width:20px;height:20px;accent-color:#22d97a;cursor:pointer;">
           <div>
             <div style="font-size:13px;font-weight:700;color:var(--green);">✓ Pedido totalmente pagado</div>
-            <div style="font-size:11px;color:var(--t3);margin-top:2px;">Marcar cuando el cliente completó el pago total</div>
           </div>
         </label>
         <div id="pago-conf-badge" style="display:none;align-items:center;gap:8px;padding:10px 14px;border-radius:11px;background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.22);font-size:12.5px;margin-bottom:8px;"></div>
         <button type="button" id="btn-confirmar-pago" class="btn btn-primary" style="display:none;font-size:13px;margin-bottom:10px;">Confirmar y bloquear pago</button>
         <div style="background:rgba(255,255,255,.03);border:1px solid var(--brd);border-radius:12px;padding:14px;margin-bottom:10px;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:11px;">
-            <b style="font-size:13px;">Pagos registrados</b>
+            <b style="font-size:13px;cursor:pointer;" onclick="const l=document.getElementById('op-lista');l.style.display=l.style.display==='none'?'grid':'none'">Pagos registrados ▾</b>
             <span id="op-total-badge" style="font-size:11.5px;color:var(--t3);"></span>
             <button type="button" class="btn btn-ghost" style="margin-left:auto;font-size:12px;padding:5px 11px;" onclick="opNuevo()">+ Registrar pago</button>
           </div>
-          <div id="op-lista" style="display:grid;gap:7px;"></div>
+          <div id="op-lista" style="display:none;gap:7px;"></div>
         </div>
         <div class="fin-metric">
           <div>
@@ -3483,7 +3481,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     </div>
 
     <!-- Seguimiento -->
-    <div class="modal-section mtab-pane" data-tab="envio" id="seg-section">
+    <div class="modal-section mtab-pane" data-tab="piezas" id="seg-section">
       <div class="modal-sec-title">📅 Seguimiento</div>
       <div class="form-grid">
         <div class="field"><label>Fecha del pedido</label><input id="f-fecha-pedido" type="date"></div>
@@ -3549,7 +3547,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
     </div>
 
     <!-- Historial (solo admin) -->
-    <div class="modal-section mtab-pane" data-tab="historial" id="hist-section" style="display:none;">
+    <div class="modal-section mtab-pane" data-tab="cliente" id="hist-section" style="display:none;">
       <div class="modal-sec-title">📜 Historial de Modificaciones</div>
       <button type="button" onclick="toggleHistorial()" id="hist-toggle-btn" class="btn btn-ghost" style="width:100%;justify-content:center;">Ver historial completo</button>
       <div id="hist-list" style="display:none;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:4px;"></div>
@@ -9625,7 +9623,7 @@ function openOrder(id){
   isNewOrder = false;
   fillModal(o);
   document.getElementById('btn-delete-order').style.display = 'inline-flex';
-  setMTab('resumen');
+  setMTab('piezas');
   try{ pintarResumenModal(); }catch(e){}
   if(o.id) opCargar(o.id);
   document.getElementById('modal-overlay').classList.add('open');
@@ -9644,7 +9642,7 @@ function openNewOrderInCol(colId){
   toggleFinanciero();
   const histSecN = document.getElementById('hist-section');
   if(histSecN) histSecN.style.display = 'none';
-  setMTab('resumen');
+  setMTab('piezas');
   try{ pintarResumenModal(); }catch(e){}
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -9854,14 +9852,30 @@ function setMTab(t){
   mTabActual = t;
   document.querySelectorAll('#mtabs .mtab-btn').forEach(b=>b.classList.toggle('active', b.dataset.t === t));
   document.querySelectorAll('#modal .mtab-pane').forEach(s=>{
-    let ver = (t === 'todo' || s.dataset.tab === t);
+    let ver = (t === 'todo' || (' '+(s.dataset.tab||'')+' ').includes(' '+t+' '));
     if(s.id === 'hist-section' && !esAdmin()) ver = false;
     if(s.id === 'fin-section' && !esAdmin() && s.dataset.finBloqueado === '1') ver = false;
     s.style.display = ver ? 'flex' : 'none';
   });
   const m = document.getElementById('modal'); if(m) m.scrollTop = 0;
 }
+// Ficha limpia (Lucas 29/11): courier solo si se marca, cobro acordado solo en ventas sin pagar, notas solo si hay
+function fleteReqUI(){ const c=document.getElementById('f-flete-req'), d=document.getElementById('flete-det'); if(c&&d) d.style.display = c.checked ? 'grid' : 'none'; }
+function fichaLimpiaUI(){
+  try {
+    fleteReqUI();
+    const est = (document.getElementById('modal-estado')||{}).value || '';
+    const pc = document.getElementById('f-pagado-completo');
+    const fc = document.getElementById('fecha-cobro-card');
+    if(fc) fc.style.display = (ESTADOS_VENTA.includes(est) && !(pc && pc.checked)) ? '' : 'none';
+    const nt = document.getElementById('f-notas'), nf = document.getElementById('notas-field'), na = document.getElementById('notas-add');
+    const hay = !!(nt && nt.value.trim());
+    if(nf) nf.style.display = hay ? '' : 'none';
+    if(na) na.style.display = hay ? 'none' : '';
+  } catch(e){}
+}
 function pintarResumenModal(){
+  fichaLimpiaUI();
   const hb = document.getElementById('mtb-hist-btn');
   if(hb) hb.style.display = esAdmin() ? '' : 'none';
   const bp = document.getElementById('mtb-piezas');
@@ -10088,7 +10102,7 @@ async function saveOrder(opts){
   const titulo = document.getElementById('modal-title').value.trim();
   if(!titulo){ showToast('Ingresá un título para el pedido','error'); return; }
   const fvSel = document.getElementById('f-vendedor');
-  if(fvSel && !fvSel.value){ showToast('Elegí el vendedor del pedido (Lucas, Joaquín o Alexis)','error'); setMTab('resumen'); fvSel.focus(); return; }
+  if(fvSel && !fvSel.value){ showToast('Elegí el vendedor del pedido (Lucas, Joaquín o Alexis)','error'); setMTab('cliente'); fvSel.focus(); return; }
   const estado = document.getElementById('modal-estado').value;
   const num = isNewOrder 
     ? '#C' + String(orders.length + 1).padStart(3,'0')
