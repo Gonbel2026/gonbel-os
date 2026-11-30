@@ -7941,6 +7941,7 @@ let cfPeds = [], cfFiltro = 'todos';
 const FOTOS_BUCKET = 'pedidos-fotos';
 const FOTOS_TIPOS = ['pieza','paquete','entrega','local','referencia'];
 let fotosPedido = [];        // fotos del pedido abierto
+let fotosPendientes = [];    // fotos elegidas en un pedido nuevo antes de guardarlo
 let fotosPorPedido = {};     // conteo por pedido, para las tarjetas del tablero
 
 // Achica la foto antes de subirla: desde el celular con datos móviles una foto original
@@ -8000,7 +8001,14 @@ async function foElegidas(input, origen){
   input.value = '';                       // permite volver a elegir la misma foto
   if(!files.length) return;
   if(!currentOrder || !currentOrder.id){
-    showToast('Guardá el pedido antes de subir fotos','error');
+    // Pedido nuevo todavía sin guardar: las fotos quedan en espera y se suben solas al guardar
+    let n = 0;
+    for(const f of files){
+      try { const blob = await foComprimir(f); fotosPendientes.push({blob, nombre:f.name, origen, url:URL.createObjectURL(blob)}); n++; }
+      catch(e){ showToast(String(e.message||e),'error'); }
+    }
+    if(n) showToast('📷 '+n+' foto'+(n===1?'':'s')+' lista'+(n===1?'':'s')+' — se suben al guardar el pedido','success');
+    try{ refPintar(); }catch(e){}
     return;
   }
   const prog = document.getElementById('fo-prog');
@@ -8034,8 +8042,8 @@ async function foElegidas(input, origen){
   }
 }
 
-async function foSubirUna(file, origen){
-  const blob = await foComprimir(file);
+async function foSubirUna(file, origen, blobListo){
+  const blob = blobListo || await foComprimir(file);
   const num = (currentOrder.numero_pedido || currentOrder.numero || 'SIN-NUM').replace(/[^\w-]/g,'');
   const path = `${num}/${Date.now()}_${foLimpiarNombre(file.name)}.jpg`;
 
@@ -8092,15 +8100,30 @@ function foFiltro(f){
 function refPintar(){
   const st = document.getElementById('ref-strip');
   if(!st) return;
-  const refs = (fotosPedido||[]).filter(f=>f.tipo==='referencia');
+  const refs = (fotosPedido||[]).filter(f=>f.tipo==='referencia').map(f=>({url:f.url}))
+    .concat((fotosPendientes||[]).map(f=>({url:f.url, pend:true})));
   if(!refs.length){ st.style.display='none'; st.innerHTML=''; return; }
   st.style.display='flex';
-  st.innerHTML = '<div class="ref-lbl">📷 Fotos de referencia ('+refs.length+') — vehículo / lo que quiere el cliente</div>' +
-    refs.map(f=>`<img src="${f.url}" loading="lazy" onclick="foAmpliar('${f.url}')" alt="Referencia">`).join('');
+  const np = refs.filter(r=>r.pend).length;
+  st.innerHTML = '<div class="ref-lbl">📷 Fotos de referencia ('+refs.length+') — vehículo / lo que quiere el cliente'+(np?' · <span style="color:var(--amber)">'+np+' se suben al guardar</span>':'')+'</div>' +
+    refs.map(f=>`<img src="${f.url}" loading="lazy" onclick="foAmpliar('${f.url}')" alt="Referencia" ${f.pend?'style="opacity:.7;border-style:dashed"':''}>`).join('');
+}
+async function foSubirPendientes(){
+  if(!fotosPendientes.length || !currentOrder || !currentOrder.id) return;
+  const lista = fotosPendientes.splice(0);
+  let ok = 0;
+  for(const f of lista){
+    try { await foSubirUna({name:f.nombre}, f.origen, f.blob); ok++; } catch(e){ console.error('Foto pendiente', e); }
+    try { URL.revokeObjectURL(f.url); } catch(e){}
+  }
+  if(ok) showToast('📷 '+ok+' foto'+(ok===1?'':'s')+' subida'+(ok===1?'':'s')+' al pedido','success');
+  if(ok < lista.length) showToast((lista.length-ok)+' foto(s) no se pudieron subir — volvé a cargarlas','error');
+  try { await foCargar(currentOrder.id); } catch(e){}
+  foCargarConteos().then(()=>{ try{ renderKanban(); }catch(e){} });
 }
 async function ccChinaToggle(el){
-  if(!currentOrder || !currentOrder.id){ el.checked=false; showToast('Guardá el pedido antes de marcarlo','error'); return; }
   const v = !!el.checked;
+  if(!currentOrder || !currentOrder.id){ if(v) showToast('🇨🇳 Queda marcado al guardar el pedido','success'); return; }
   try {
     await sbFetch('/rest/v1/orders?id=eq.'+currentOrder.id, 'PATCH', {cotizar_china: v, cotizar_china_en: v ? new Date().toISOString() : null});
     currentOrder.cotizar_china = v;
@@ -9909,7 +9932,7 @@ function clearModal(){
    'f-costo','f-venta','f-costo-envio','f-pagado','f-fecha-pago','f-fecha-cobro','f-tracking','f-fecha-eta']
   .forEach(id=>{ const el = document.getElementById(id); if(el) el.value = ''; });
   document.getElementById('f-cliente-tipo').value = '';
-  { const cz=document.getElementById('f-cotizar-china'); if(cz) cz.checked=false; const rs=document.getElementById('ref-strip'); if(rs){rs.style.display='none';rs.innerHTML='';} }
+  { const cz=document.getElementById('f-cotizar-china'); if(cz) cz.checked=false; fotosPedido=[]; (fotosPendientes||[]).forEach(f=>{try{URL.revokeObjectURL(f.url)}catch(e){}}); fotosPendientes=[]; const rs=document.getElementById('ref-strip'); if(rs){rs.style.display='none';rs.innerHTML='';} try{ foPintar(); }catch(e){} }
   { const fv = document.getElementById('f-vendedor'); if(fv) fv.value = vendedorDeUsuario(); }
   { const ma = document.getElementById('modal-avisos'); if(ma){ ma.style.display = 'none'; ma.innerHTML = ''; } }
   document.getElementById('modal-fecha-tag').textContent = '';
@@ -9936,7 +9959,7 @@ function clearModal(){
 function nuevoTieneDatos(){
   if(!isNewOrder) return false;
   const v = id => ((document.getElementById(id)||{}).value||'').trim();
-  return !!(v('modal-title') || v('f-cliente-nombre') || v('f-cliente-tel') || v('f-piezas') || (piezasItems && piezasItems.some(x=>(x.d||'').trim())));
+  return !!(v('modal-title') || v('f-cliente-nombre') || v('f-cliente-tel') || v('f-piezas') || v('f-notas') || (typeof fotosPendientes!=='undefined' && fotosPendientes.length) || (piezasItems && piezasItems.some(x=>(x.d||'').trim())));
 }
 window.addEventListener('beforeunload', e=>{
   try { if(document.getElementById('modal-overlay').classList.contains('open') && nuevoTieneDatos()){ e.preventDefault(); e.returnValue = ''; } } catch(_){}
@@ -10302,6 +10325,7 @@ async function saveOrder(opts){
     fecha_pedido: document.getElementById('f-fecha-pedido').value||null,
     fecha_eta: document.getElementById('f-fecha-eta').value||null,
   };
+  { const cz = document.getElementById('f-cotizar-china'); if(cz){ data.cotizar_china = !!cz.checked; if(cz.checked && !(currentOrder && currentOrder.cotizar_china)) data.cotizar_china_en = new Date().toISOString(); } }
   if(!isNewOrder && currentOrder){ const _e0 = data.estado; flFleteRevisar(Object.assign(data, {flete_courier_gs: currentOrder.flete_courier_gs, flete_courier_billetera_id: currentOrder.flete_courier_billetera_id}), currentOrder, piezasItems); delete data.flete_courier_gs; delete data.flete_courier_billetera_id; if(data.estado !== _e0) return; }
   { const _msgG = gateCompraDatos(estado, isNewOrder ? 'entrante' : (currentOrder && currentOrder.estado), piezasItems);
     if(_msgG){ showToast('Falta cargar dónde se compró y cuánto costó cada pieza','error'); try { invModal('Faltan datos de la compra','<div class="pg-err" style="padding:14px;font-size:13px;line-height:1.5;">'+_msgG+'</div>',null); } catch(e){} return; } }
@@ -10313,6 +10337,7 @@ async function saveOrder(opts){
         logHistory(res[0].id, 'Pedido creado');
       }
       isNewOrder = false; currentOrder = (res && res[0]) || currentOrder;   // ya existe: al cerrar no se vuelve a crear
+      if(fotosPendientes.length && currentOrder && currentOrder.id) await foSubirPendientes();
       if(sinCerrar && currentOrder){
         try { document.getElementById('modal-num').textContent = currentOrder.numero || ''; document.getElementById('btn-delete-order').style.display = 'inline-flex'; } catch(e){}
         renderKanban(); updateStats();
@@ -11276,6 +11301,7 @@ function ccOpcion(c){
       <div class="cc-btns">
         <button class="btn btn-ghost" onclick="ccCopiar(${c.id},'costo')">📋 Costo</button>
         <button class="btn btn-primary" onclick="ccCopiar(${c.id},'presu')">📋 Presupuesto</button>
+        ${ccTelDe(c) ? `<button class="btn btn-ghost" style="color:#25D366;border-color:rgba(37,211,102,.4)" title="Copia el presupuesto y abre el WhatsApp del cliente" onclick="ccWhats(${c.id})">📲 WhatsApp</button>` : ''}
       </div>
     </div>
   </div>`;
@@ -11293,6 +11319,16 @@ async function ccModal(orderId){
   box.innerHTML = '<div style="display:grid;gap:10px">' + rows.map(ccOpcion).join('') + '</div>';
 }
 function ccFoto(u){ document.getElementById('cc-lb-img').src = u; document.getElementById('cc-lb').style.display = 'flex'; }
+function ccTelDe(c){
+  try { const o = (orders||[]).find(x=>String(x.id)===String(c.order_id)); return o ? psTel(o.cliente_tel) : ''; } catch(e){ return ''; }
+}
+function ccWhats(id){
+  const c = CC.find(o=>o.id===id); if(!c) return;
+  const tel = ccTelDe(c);
+  const t = ccCopiar(id,'presu');
+  if(!tel){ showToast('El pedido no tiene teléfono del cliente — quedó copiado para pegar a mano','error'); return; }
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(t), '_blank');
+}
 function ccCopiar(id, modo){
   const c = CC.find(o=>o.id===id); if(!c) return;
   const x = ccCalc(c);
@@ -11303,7 +11339,8 @@ function ccCopiar(id, modo){
     const dias = c.plazo ? (c.plazo + (CC_CFG.transito? ' + '+CC_CFG.transito+' días de envío a CDE' : '')) : '';
     t = `*${c.vehiculo}*\n${c.opcion||''}\n\nIncluye: ${c.incluye||''}${c.material?'\nMaterial: '+c.material:''}\n\n💰 Precio: ${x.venta!=null?ccGsF(x.venta):'a confirmar'}${dias?'\n⏱ Entrega estimada: '+dias:''}\n\nGonbel Imports · Ciudad del Este`;
   }
-  navigator.clipboard.writeText(t).then(()=>showToast('📋 Copiado','success')).catch(()=>{ prompt('Copiá el texto:', t); });
+  navigator.clipboard.writeText(t).then(()=>showToast('📋 Copiado','success')).catch(()=>{ if(modo!=='presu-wa') prompt('Copiá el texto:', t); });
+  return t;
 }
 async function ccElegir(id){
   const c = CC.find(o=>o.id===id); if(!c) return;
