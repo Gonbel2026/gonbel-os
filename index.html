@@ -1993,8 +1993,42 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       <div id="wa-atencion-lista"></div>
     </div>
 
+<style>
+.cc2-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
+.cc2-k{background:var(--bg2);border:1px solid var(--brd);border-radius:14px;padding:12px 14px;cursor:pointer;transition:.15s;min-width:0}
+.cc2-k:hover{border-color:var(--brda);transform:translateY(-1px)}
+.cc2-k .l{font-size:11.5px;color:var(--t3);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc2-k .v{font-family:'Space Grotesk',sans-serif;font-size:21px;font-weight:700;color:#fff;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc2-k .s{font-size:11.5px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc2-k.meta{grid-column:span 2;background:linear-gradient(135deg,rgba(59,142,255,.16),rgba(0,198,255,.05));border-color:rgba(59,142,255,.35)}
+.cc2-bar{height:7px;border-radius:9px;background:var(--bg4);margin-top:8px;overflow:hidden}
+.cc2-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#3b8eff,#22d97a)}
+.cc2-k.dec .v{color:var(--red)}
+.cc2-tabs{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
+.cc2-tab{border:1px solid var(--brd);background:var(--bg2);color:var(--t2);border-radius:11px;padding:9px 15px;font-size:13.5px;font-weight:600;cursor:pointer}
+.cc2-tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.cc2-tab .n{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:9px;background:rgba(255,255,255,.14);font-size:11.5px}
+.cc2-hide{display:none!important}
+.cc-cols.cc2-one{grid-template-columns:1fr!important}
+.cc-cols.cc2-one .cc-col-tt{display:none}
+@media(max-width:900px){.cc2-kpis{grid-template-columns:repeat(2,1fr)}.cc2-k.meta{grid-column:span 2}}
+</style>
+<div class="cc2-kpis" id="cc2-kpis">
+  <div class="cc2-k meta" onclick="ccVerLista('activos')"><div class="l">🎯 Vendido esta semana · meta Gs 100.000.000</div><div class="v" id="cc2-sem">—</div><div class="cc2-bar"><i id="cc2-sem-bar" style="width:0%"></i></div><div class="s" id="cc2-sem-s"></div></div>
+  <div class="cc2-k solo-admin" onclick="showPage('financiero',document.querySelector('.sb-item[data-page=financiero]'))"><div class="l">💰 Caja</div><div class="v" id="cc2-caja">—</div><div class="s">bancos + efectivo</div></div>
+  <div class="cc2-k" onclick="ccVerLista('acobrar')"><div class="l">💵 Por cobrar</div><div class="v" id="cc2-cobrar">—</div><div class="s" id="cc2-cobrar-s"></div></div>
+  <div class="cc2-k" onclick="ccVerLista('activos')"><div class="l">📋 Activos</div><div class="v" id="cc2-act">—</div><div class="s" id="cc2-act-s"></div></div>
+  <div class="cc2-k dec" onclick="showPage('asistente',document.querySelector('[data-page=asistente]'))"><div class="l">⚠️ Decidir hoy</div><div class="v" id="cc2-dec">—</div><div class="s">rojos y dudas</div></div>
+</div>
+<div class="cc2-tabs" id="cc2-tabs">
+  <button type="button" class="cc2-tab" data-t="ml" onclick="cc2Tab('ml')">🇧🇷 Mercado Livre<span class="n" id="cc2-n-ml"></span></button>
+  <button type="button" class="cc2-tab" data-t="ext" onclick="cc2Tab('ext')">🌎 China · eBay<span class="n" id="cc2-n-ext"></span></button>
+  <button type="button" class="cc2-tab" data-t="din" onclick="cc2Tab('din')">💵 Dinero y avisos<span class="n" id="cc2-n-din"></span></button>
+  <button type="button" class="cc2-tab" data-t="eq" onclick="cc2Tab('eq')">📌 Equipo<span class="n" id="cc2-n-eq"></span></button>
+  <button type="button" class="cc2-tab" data-t="todo" onclick="cc2Tab('todo')">Todo</button>
+</div>
         <div class="as-strip" onclick="showPage('asistente',document.querySelector('[data-page=asistente]'))"><span style="font-size:22px">🤖</span><div><b>Asistente Gonbel</b><br><span id="as-strip-t">Cargando…</span></div><span style="margin-left:auto;color:var(--blue);font-weight:600;font-size:13px">Abrir →</span></div>
-    <div class="stats-row" style="grid-template-columns:repeat(4,1fr) auto;">
+    <div class="stats-row" id="cc-stats-old" style="display:none;grid-template-columns:repeat(4,1fr) auto;">
       <div class="stat s-blue cc-clic" onclick="ccVerLista('activos')"><span class="stat-icon">📋</span><div class="stat-val" id="cc-activos">—</div><div class="stat-lbl">Pedidos activos</div></div>
       <div class="stat s-cyan cc-clic" onclick="ccVerLista('encamino')"><span class="stat-icon">🚚</span><div class="stat-val" id="cc-encamino">—</div><div class="stat-lbl">En camino</div></div>
       <div class="stat cc-clic" onclick="ccVerLista('acobrar')" style="opacity:.5;" title="Ver detalle en Financiero"><span class="stat-icon">💵</span><div class="stat-val" id="cc-acobrar" style="color:var(--t2);font-size:13px;">—</div><div class="stat-lbl">Saldo a cobrar</div></div>
@@ -2049,7 +2083,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       <div id="coord-lista"></div>
     </div>
 
-    <div class="cc-cols">
+    <div class="cc-cols" id="cc-cols">
       <div class="cc-col">
         <div class="cc-col-tt">OPERACIÓN</div>
 
@@ -2219,7 +2253,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       </div>
     </div>
 
-    <div class="chart-card full">
+    <div class="chart-card full" style="display:none;">
       <div class="chart-title">📊 Pedidos por estado</div>
       <div class="dash-grid" id="cc-estados-grid"></div>
     </div>
@@ -14121,6 +14155,46 @@ function cotizacionUSD(){
   return v || 5903;
 }
 
+// ══ Centro de Control v2 (Lucas 29/11): números arriba + pestañas por canal ══
+const CC2_TABS = {ml:['foz-box','mlc-box','enlocal-box','fc-box','transito-box'], ext:['ext-box'], din:['avisos-box','cobrar-box','reemb-box'], eq:['presu-box','tareas-box']};
+function cc2Tab(t){
+  try{ localStorage.setItem('cc2tab', t); }catch(e){}
+  document.querySelectorAll('.cc2-tab').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  const todos = Object.values(CC2_TABS).flat();
+  todos.forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.toggle('cc2-hide', t!=='todo' && !(CC2_TABS[t]||[]).includes(id)); });
+  const cols = document.getElementById('cc-cols') || document.querySelector('#page-control .cc-cols');
+  if(cols){
+    cols.classList.toggle('cc2-one', t!=='todo');
+    cols.querySelectorAll('.cc-col').forEach(c=>{ const vis=[...c.querySelectorAll('.cc-panel')].some(p=>!p.classList.contains('cc2-hide')); c.style.display = (t==='todo'||vis)?'':'none'; });
+  }
+}
+function cc2Num(id){ const el=document.getElementById(id); return el ? (parseInt(String(el.textContent).replace(/[^0-9]/g,''),10)||0) : 0; }
+async function cc2Pintar(){
+  const $ = id=>document.getElementById(id);
+  if(!$('cc2-kpis')) return;
+  const hoy = new Date(); const dow = (hoy.getDay()+6)%7; const lunes = new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-dow);
+  const fFact = o => new Date(o.fecha_facturado || o.created_at || 0);
+  const vendSem = orders.filter(o=>ESTADOS_VENTA.includes(o.estado) && fFact(o) >= lunes).reduce((s,o)=>s+(parseFloat(o.precio_venta)||0),0);
+  const META = 100000000; const pct = Math.min(100, Math.round(vendSem*100/META));
+  $('cc2-sem').textContent = 'Gs ' + fmtNum(vendSem); $('cc2-sem-bar').style.width = pct+'%'; $('cc2-sem-s').textContent = pct + '% de la meta · faltan Gs ' + fmtNum(Math.max(0, META - vendSem));
+  const cg = (typeof ccGuardado==='object' && ccGuardado) ? ccGuardado : {pendientes:[],totalACobrar:0};
+  $('cc2-cobrar').textContent = 'Gs ' + fmtNum(cg.totalACobrar||0); $('cc2-cobrar-s').textContent = (cg.pendientes||[]).length + ' pedidos';
+  const act = orders.filter(o=>ACTIVOS.includes(o.estado));
+  $('cc2-act').textContent = act.length; $('cc2-act-s').textContent = act.filter(o=>o.estado==='comprado').length + ' en camino · ' + act.filter(o=>o.estado==='aprobado').length + ' a comprar';
+  try { const r = await sbFetch('/rest/v1/centro_alertas?estado=eq.pendiente&or=(prioridad.eq.rojo,tipo.eq.duda)&select=id&limit=200'); $('cc2-dec').textContent = (r||[]).length; } catch(e){}
+  try {
+    if(!CJ_BILL || !CJ_BILL.length){ const [b,m] = await Promise.all([sbFetch('/rest/v1/fin_billeteras?order=orden.asc&limit=100'), sbFetch('/rest/v1/fin_movimientos?order=fecha.desc,id.desc&limit=1000')]); CJ_BILL=b||[]; CJ_MOV=m||[]; }
+    const caja = CJ_BILL.filter(b=>b.activa!==false && b.tipo!=='tarjeta').reduce((s,b)=>s+cjEnGs(cjSaldo(b.id), b.moneda),0);
+    $('cc2-caja').textContent = 'Gs ' + fmtNum(Math.round(caja));
+  } catch(e){ console.error(e); }
+  setTimeout(()=>{
+    const n = {ml: cc2Num('foz-num')+cc2Num('enlocal-n')+cc2Num('fc-n'), ext: cc2Num('ext-num'), din: cc2Num('avisos-n'), eq: cc2Num('presu-n')+cc2Num('tareas-n')};
+    Object.keys(n).forEach(k=>{ const el=$('cc2-n-'+k); if(el){ el.textContent = n[k]||''; el.style.display = n[k]?'':'none'; } });
+  }, 2500);
+  let t='ml'; try{ t = localStorage.getItem('cc2tab') || 'ml'; }catch(e){}
+  cc2Tab(t);
+}
+
 function renderControl(){
   try { if(!window._jvIni){ window._jvIni = 1; jvCargar(false); } else jvPintar(); } catch(e){ console.error(e); }
   try { renderDevoluciones(); } catch(e){ console.error(e); }
@@ -14156,6 +14230,7 @@ function renderControl(){
   try { avPintarPanel(); } catch(e){ console.error(e); }
   try { psPintarPanel(); } catch(e){ console.error(e); }
   try { miDiaPintar(); } catch(e){ console.error(e); }
+  try { cc2Pintar(); } catch(e){ console.error(e); }
   buscarMensajesML(false);
   buscarPreguntasML(false);
   // ── v35: pedidos por estado ──
