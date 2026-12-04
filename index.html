@@ -2428,6 +2428,12 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       .cc-op{position:relative;background:var(--bg3);border:1px solid var(--brd);border-radius:12px;padding:12px 44px 12px 12px;display:grid;grid-template-columns:170px 1fr 230px;gap:14px}
       .cc-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);color:var(--t2);font-size:15px;line-height:1;cursor:pointer;z-index:2}
       .cc-x:hover{background:var(--red);color:#fff;border-color:var(--red)}
+      .cc-ok{position:absolute;top:40px;right:6px;width:28px;height:28px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);color:var(--green);font-size:15px;line-height:1;cursor:pointer;z-index:2;font-weight:700}
+      .cc-ok:hover{background:var(--green);color:#fff;border-color:var(--green)}
+      .cc-tabs{display:flex;gap:6px;margin-bottom:10px}
+      .cc-tab{padding:7px 14px;border-radius:999px;border:1px solid var(--brd);background:var(--bg2);color:var(--t2);font-size:13px;cursor:pointer}
+      .cc-tab.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+      .cc-env{font-size:11px;color:var(--green);margin-top:2px}
       .cc-op.elegida{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
       .cc-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;align-content:start}
       .cc-fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;cursor:zoom-in;background:var(--bg4)}
@@ -2462,6 +2468,7 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       </div>
       <button class="btn btn-ghost" onclick="ccCargar()">↻</button>
     </div>
+    <div class="cc-tabs"><button type="button" class="cc-tab on" id="cc-tab-pend" onclick="ccVista('pend')">📥 Pendientes</button><button type="button" class="cc-tab" id="cc-tab-hist" onclick="ccVista('hist')">✅ Historial (enviados)</button></div>
     <div id="cc-resumen" style="font-size:13px;color:var(--t2);margin-bottom:12px"></div>
     <div id="cc-lista"></div>
     <div class="cc-lb" id="cc-lb" onclick="this.style.display='none'"><img id="cc-lb-img" alt=""></div>
@@ -11248,7 +11255,7 @@ function showPage(id, el){
 // Una ficha por vehículo (consulta). Dentro, cada opción de proveedor con fotos, qué incluye,
 // precio + envío a Shenzhen + flete aéreo (peso × US$/kg) = costo puesto, en US$ y Gs.
 // Botones para copiar el costo y un texto de presupuesto listo para el cliente.
-let CC = [], CC_ABIERTO = {}, CC_CFG = {flete:32, fleteMiami:50, tc:6500, margen:30, transito:''};
+let CC = [], CC_ABIERTO = {}, CC_VISTA = 'pend', CC_CFG = {flete:32, fleteMiami:50, tc:6500, margen:30, transito:''};
 async function ccCargar(){
   try {
     const cfg = await sbFetch('/rest/v1/tienda_config?clave=in.(flete_china_usd_kg,tc_usd_gs,cc_margen,cc_transito_dias)&select=clave,valor') || [];
@@ -11291,19 +11298,29 @@ function ccCalc(c){
 }
 function ccUsd(n){ return n==null ? '—' : 'US$ ' + Number(n).toLocaleString('es-PY',{maximumFractionDigits:0}); }
 function ccGsF(n){ return n==null ? '—' : 'Gs ' + Number(n).toLocaleString('es-PY'); }
+function ccVista(v){
+  CC_VISTA = v;
+  ['pend','hist'].forEach(k=>{ const b=document.getElementById('cc-tab-'+k); if(b) b.classList.toggle('on', k===v); });
+  ccPintar();
+}
 function ccPintar(){
   const box = document.getElementById('cc-lista'); if(!box) return;
   const q = (document.getElementById('cc-buscar').value||'').toLowerCase();
   const grupos = {};
-  CC.forEach(c=>{
+  const nEnv = CC.filter(c=>c.estado==='enviado').length;
+  const tp = document.getElementById('cc-tab-pend'), th = document.getElementById('cc-tab-hist');
+  if(tp) tp.textContent = '📥 Pendientes ('+(CC.length-nEnv)+')';
+  if(th) th.textContent = '✅ Historial (enviados) ('+nEnv+')';
+  const LISTA = CC.filter(c=> CC_VISTA==='hist' ? c.estado==='enviado' : c.estado!=='enviado');
+  LISTA.forEach(c=>{
     const txt = [c.vehiculo,c.opcion,c.proveedor,c.empresa,c.incluye,c.notas].join(' ').toLowerCase();
     if(q && !txt.includes(q)) return;
     const k = c.vehiculo; (grupos[k] = grupos[k] || []).push(c);
   });
   const keys = Object.keys(grupos);
-  const conPrecio = CC.filter(c=>ccCalc(c).total!=null).length;
-  document.getElementById('cc-resumen').innerHTML = `<b>${keys.length}</b> vehículos · <b>${CC.length}</b> opciones de proveedores · <b style="color:var(--green)">${conPrecio}</b> con costo puesto completo`;
-  if(!keys.length){ box.innerHTML = '<div style="padding:30px;text-align:center;color:var(--t3)">Todavía no hay cotizaciones cargadas.</div>'; return; }
+  const conPrecio = LISTA.filter(c=>ccCalc(c).total!=null).length;
+  document.getElementById('cc-resumen').innerHTML = (CC_VISTA==='hist'?'Ya enviadas al cliente · ':'') + `<b>${keys.length}</b> vehículos · <b>${LISTA.length}</b> opciones de proveedores · <b style="color:var(--green)">${conPrecio}</b> con costo puesto completo`;
+  if(!keys.length){ box.innerHTML = '<div style="padding:30px;text-align:center;color:var(--t3)">'+(CC_VISTA==='hist'?'Todavía no marcaste ninguna cotización como enviada.':'No hay cotizaciones pendientes.')+'</div>'; return; }
   box.innerHTML = keys.map(k=>{
     const ops = grupos[k];
     const tots = ops.map(o=>ccCalc(o)).filter(x=>x.total!=null).map(x=>x.total);
@@ -11329,13 +11346,17 @@ function ccOpcion(c){
   CC_FOTOS[c.id] = fotos;
   const fh = fotos.length ? fotos.slice(0,4).map((u,k)=>`<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" onclick="ccFotoN(${c.id},${k})" onerror="this.style.display='none'">`).join('')
     : `<div class="cc-nof">📷 Fotos pedidas al proveedor${c.link?'<br><a href="'+esc(c.link)+'" target="_blank" style="color:var(--blue)">ver publicación</a>':''}</div>`;
-  const estado = {cotizado:['ok','Cotizado'], esperando:['warn','Esperando datos'], descartado:['','Descartado']}[c.estado] || ['',c.estado||''];
+  const estado = {cotizado:['ok','Cotizado'], esperando:['warn','Esperando datos'], enviado:['ok','Enviado'], descartado:['','Descartado']}[c.estado] || ['',c.estado||''];
   return `<div class="cc-op ${c.elegida?'elegida':''}">
     <button type="button" class="cc-x" title="Descartar esta opción" onclick="ccDescartar(${c.id})">✕</button>
+    ${c.estado==='enviado'
+      ? `<button type="button" class="cc-ok" title="Volver a Pendientes" onclick="ccEnviado(${c.id},false)">↩</button>`
+      : `<button type="button" class="cc-ok" title="OK: ya envié este precio — pasa al Historial" onclick="ccEnviado(${c.id},true)">✓</button>`}
     <div class="cc-fotos">${fh}${fotos.length>4?'<div class="cc-nof" style="aspect-ratio:auto;cursor:pointer" onclick="ccFotoN('+c.id+',4)">+'+(fotos.length-4)+' fotos</div>':''}</div>
     <div>
       <div class="cc-prov">${c.elegida?'⭐ ':''}${esc(c.opcion||'Opción')} · ${esc(c.proveedor||'')}</div>
       <div class="cc-emp">${esc(c.empresa||'')} · ${esc(c.plataforma||'')}</div>
+      ${c.estado==='enviado'&&c.enviado_en?'<div class="cc-env">✅ Enviado el '+new Date(c.enviado_en).toLocaleDateString('es-PY')+'</div>':''}
       <div class="cc-inc">${esc(c.incluye||'')}</div>
       <div class="cc-meta">
         <span class="cc-chip ${estado[0]}">${esc(estado[1])}</span>
@@ -11418,6 +11439,17 @@ async function ccDescartar(id){
     ccPintar(); ccModalRefrescar();
     showToast('Opción descartada','success');
   } catch(e){ showToast('No se pudo descartar','error'); }
+}
+async function ccEnviado(id, si){
+  const c = CC.find(o=>o.id===id); if(!c) return;
+  const body = si ? {estado:'enviado', enviado_en:new Date().toISOString(), updated_at:new Date().toISOString()}
+                  : {estado:'cotizado', enviado_en:null, updated_at:new Date().toISOString()};
+  try {
+    await sbFetch('/rest/v1/cotizaciones_china?id=eq.'+id,'PATCH',body,{'Prefer':'return=minimal'});
+    Object.assign(c, body);
+    ccPintar(); ccModalRefrescar();
+    showToast(si?'✅ Marcada como enviada — pasó al Historial':'↩ Volvió a Pendientes','success');
+  } catch(e){ showToast('No se pudo actualizar','error'); }
 }
 async function ccElegir(id){
   const c = CC.find(o=>o.id===id); if(!c) return;
