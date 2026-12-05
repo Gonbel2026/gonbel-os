@@ -3398,6 +3398,21 @@ body.role-operador .stat-notif, body.role-ventas .stat-notif{display:block;}
       </div>
     </div>
 
+    <!-- Seguimiento programado al cliente (pedido por Lucas 05/12) -->
+    <div class="modal-section mtab-pane" data-tab="piezas" id="seg-sec" style="display:none">
+      <div class="modal-sec-title">📅 Seguimiento al cliente</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="margin:0"><label>Escribirle el</label><input id="seg-fecha" type="datetime-local"></div>
+        <label style="font-size:13px;display:flex;gap:6px;align-items:center;padding-bottom:8px;cursor:pointer"><input type="checkbox" id="seg-caliente"> 🔥 Interesado (casi cerrado)</label>
+      </div>
+      <div class="field" style="margin-top:8px"><label>Qué preguntarle</label><input id="seg-motivo" type="text" placeholder="Ej: ¿Pudo averiguar dónde hacer la instalación? ¿Desea que avancemos con el pedido?"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" onclick="segGuardar()">💾 Guardar seguimiento</button>
+        <button type="button" class="btn btn-ghost" onclick="segQuitar()">Quitar</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--t3);margin-top:6px">Ese día y hora aparece en "Presupuestos sin respuesta" con el botón 💬 Escribirle y este mensaje ya armado.</div>
+    </div>
+
     <!-- Cotizaciones China de este pedido -->
     <div class="modal-section mtab-pane" data-tab="piezas" id="cc-modal-sec" style="display:none">
       <div class="modal-sec-title">🇨🇳 Cotizaciones de proveedores</div>
@@ -9865,6 +9880,7 @@ function openOrder(id){
   try{ pintarResumenModal(); }catch(e){}
   if(o.id) opCargar(o.id);
   try{ ccModal(o.id); }catch(e){}
+  try{ segPintar(o); }catch(e){}
   document.getElementById('modal-overlay').classList.add('open');
 }
 
@@ -9878,6 +9894,7 @@ function openNewOrderInCol(colId){
   document.getElementById('modal-estado').value = colId;
   document.getElementById('f-fecha-pedido').value = new Date().toISOString().split('T')[0];
   document.getElementById('btn-delete-order').style.display = 'none';
+  try{ segPintar(null); }catch(e){}
   toggleFinanciero();
   const histSecN = document.getElementById('hist-section');
   if(histSecN) histSecN.style.display = 'none';
@@ -11265,7 +11282,7 @@ async function ccCargar(){
       if(c.clave==='cc_margen') CC_CFG.margen = parseFloat(c.valor)||30;
       if(c.clave==='cc_transito_dias') CC_CFG.transito = c.valor||'';
     });
-    CC = await sbFetch('/rest/v1/cotizaciones_china?estado=neq.descartado&order=vehiculo.asc,created_at.asc&limit=1000') || [];
+    CC = await sbFetch('/rest/v1/cotizaciones_china?estado=neq.descartado&order=created_at.desc,id.desc&limit=1000') || [];
   } catch(e){ CC = []; showToast('No se pudieron cargar las cotizaciones','error'); }
   const s=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
   s('cc-flete',CC_CFG.flete); s('cc-tc',CC_CFG.tc); s('cc-margen',CC_CFG.margen); s('cc-transito',CC_CFG.transito);
@@ -15946,7 +15963,13 @@ try { PS_FILTRO = localStorage.getItem('gonbel_ps_filtro') || ''; } catch(e){}
 function psEnviado(o){ return o.presupuesto_enviado_en || o.created_at || null; }
 function psDias(iso){ return iso ? Math.floor((Date.now() - new Date(iso).getTime())/86400000) : 0; }
 function psPendiente(o){
-  if(!o || o.archivado || o.estado !== 'presupuesto-enviado') return false;
+  if(!o || o.archivado) return false;
+  // Seguimiento con fecha elegida a mano: aparece desde ese día y hora (cualquier estado abierto)
+  if(o.seguimiento_fecha){
+    if(['entregado','cancelado','devolucion'].includes(o.estado)) return false;
+    return Date.now() >= new Date(o.seguimiento_fecha).getTime();
+  }
+  if(o.estado !== 'presupuesto-enviado') return false;
   const d = psDias(psEnviado(o));
   if(d < PS_DIAS || d > PS_MAX_DIAS) return false;
   if(new Date(psEnviado(o)).getTime() < AV_DESDE) return false;
@@ -15974,7 +15997,8 @@ function psMensaje(o){
   const veh = [o.marca, o.modelo, o['año']].filter(Boolean).join(' ');
   const pz = psPiezas(o);
   const que = 'el presupuesto' + (pz ? ' de ' + pz : '') + (veh ? ' para su ' + veh : '');
-  const saludo = psSaludo() + (nom ? ', ' + nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase() : ', señor') + '.';
+  const saludo = psSaludo() + (/[a-záéíóúñ]/i.test(nom) ? ', ' + nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase() : ', señor') + '.';
+  if(o.seguimiento_motivo) return saludo + ' Le escribimos de Gonbel Imports. ' + String(o.seguimiento_motivo).trim() + ' ¡Quedamos atentos!';
   if((parseInt(o.seguimiento_n)||0) >= 1)
     return saludo + ' Le escribimos de Gonbel Imports. ¿Pudo ver ' + que + '? Si quiere lo ajustamos o le aclaramos cualquier duda. ¡Quedamos atentos!';
   return saludo + ' Le escribimos de Gonbel Imports. ¿Qué le pareció ' + que + '? ¿Desea proseguir con la compra?';
@@ -15982,7 +16006,8 @@ function psMensaje(o){
 function psChipCard(o){
   if(!psPendiente(o)) return '';
   const d = psDias(psEnviado(o));
-  return `<span class="card-aviso amarillo" style="color:#25D366;border-color:rgba(37,211,102,.45);background:rgba(37,211,102,.1);" title="Presupuesto sin respuesta">💬 ${d} días sin respuesta</span>`;
+  const txt = o.seguimiento_fecha ? '📅 Hoy toca escribirle' : `💬 ${d} días sin respuesta`;
+  return `<span class="card-aviso amarillo" style="color:#25D366;border-color:rgba(37,211,102,.45);background:rgba(37,211,102,.1);" title="Seguimiento al cliente">${o.interesado?'🔥 ':''}${txt}</span>`;
 }
 async function psEscribir(id){
   const o = (orders||[]).find(x=>String(x.id)===String(id)); if(!o) return;
@@ -15991,8 +16016,8 @@ async function psEscribir(id){
   window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(psMensaje(o)), '_blank');
   const n = (parseInt(o.seguimiento_n)||0) + 1, ahora = new Date().toISOString();
   try {
-    await sbFetch('/rest/v1/orders?id=eq.' + o.id, 'PATCH', {seguimiento_en: ahora, seguimiento_n: n});
-    o.seguimiento_en = ahora; o.seguimiento_n = n;
+    await sbFetch('/rest/v1/orders?id=eq.' + o.id, 'PATCH', {seguimiento_en: ahora, seguimiento_n: n, seguimiento_fecha: null});
+    o.seguimiento_en = ahora; o.seguimiento_n = n; o.seguimiento_fecha = null;
     logHistory(o.id, '💬 Seguimiento de presupuesto por WhatsApp (' + n + 'º)');
   } catch(e){}
   psRefrescar();
@@ -16002,13 +16027,49 @@ async function psOcultar(id){
   try { await sbFetch('/rest/v1/orders?id=eq.' + o.id, 'PATCH', {seguimiento_n: 9}); o.seguimiento_n = 9; showToast('Listo, no aparece más','success'); } catch(e){ showToast('No se pudo guardar','error'); }
   psRefrescar();
 }
+async function psCaliente(id){
+  const o = (orders||[]).find(x=>String(x.id)===String(id)); if(!o) return;
+  const v = !o.interesado;
+  try { await sbFetch('/rest/v1/orders?id=eq.' + o.id, 'PATCH', {interesado: v}); o.interesado = v; showToast(v?'🔥 Marcado como interesado':'Quitado de interesados','success'); } catch(e){ showToast('No se pudo guardar','error'); }
+  psRefrescar();
+}
+function segPintar(o){
+  const s = document.getElementById('seg-sec'); if(!s) return;
+  s.style.display = (o && o.id) ? '' : 'none';
+  if(!o) return;
+  const f = document.getElementById('seg-fecha');
+  if(o.seguimiento_fecha){
+    const d = new Date(o.seguimiento_fecha), p = n=>String(n).padStart(2,'0');
+    f.value = d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+  } else f.value = '';
+  document.getElementById('seg-motivo').value = o.seguimiento_motivo || '';
+  document.getElementById('seg-caliente').checked = !!o.interesado;
+}
+async function segGuardar(){
+  const o = currentOrder; if(!o || !o.id) return;
+  const fv = document.getElementById('seg-fecha').value;
+  const body = { seguimiento_fecha: fv ? new Date(fv).toISOString() : null,
+                 seguimiento_motivo: document.getElementById('seg-motivo').value.trim() || null,
+                 interesado: document.getElementById('seg-caliente').checked };
+  try {
+    await sbFetch('/rest/v1/orders?id=eq.' + o.id, 'PATCH', body);
+    Object.assign(o, body);
+    const oo = (orders||[]).find(x=>String(x.id)===String(o.id)); if(oo && oo!==o) Object.assign(oo, body);
+    showToast(body.seguimiento_fecha ? '📅 Seguimiento programado' : 'Seguimiento guardado', 'success');
+    psRefrescar();
+  } catch(e){ showToast('No se pudo guardar el seguimiento','error'); }
+}
+async function segQuitar(){
+  document.getElementById('seg-fecha').value = ''; document.getElementById('seg-motivo').value = ''; document.getElementById('seg-caliente').checked = false;
+  await segGuardar();
+}
 function psSetFiltro(v){ PS_FILTRO = (PS_FILTRO === v) ? '' : v; try { localStorage.setItem('gonbel_ps_filtro', PS_FILTRO); } catch(e){} psPintarPanel(); }
 function psPintarPanel(){
   const lista = document.getElementById('presu-lista'); if(!lista) return;
   const todos = (orders||[]).filter(psPendiente);
   const n = document.getElementById('presu-n'); if(n) n.textContent = todos.length;
   const filas = todos.filter(o => PS_FILTRO === '__sin' ? !o.vendedor : (!PS_FILTRO || o.vendedor === PS_FILTRO))
-    .sort((a,b)=> psDias(psEnviado(a)) - psDias(psEnviado(b)));
+    .sort((a,b)=> ((b.interesado?1:0)-(a.interesado?1:0)) || ((b.seguimiento_fecha?1:0)-(a.seguimiento_fecha?1:0)) || (psDias(psEnviado(a)) - psDias(psEnviado(b))));
   const yo = (typeof vendedorDeUsuario === 'function') ? vendedorDeUsuario() : '';
   const chip = (v, txt) => `<button type="button" class="btn btn-ghost" onclick="event.stopPropagation();psSetFiltro('${v}')" style="padding:4px 10px;font-size:11.5px;${PS_FILTRO===v?'background:rgba(37,211,102,.18);color:#25D366;border-color:#25D366;font-weight:800;':''}">${txt}</button>`;
   const filtros = `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px;"><span style="font-size:11.5px;color:var(--t3);">Ver:</span>${chip('','Todos')}${['Lucas','Joaquín','Alexis'].map(v=>chip(v,(v===yo?'⭐ ':'')+v)).join('')}${chip('__sin','Sin vendedor')}</div>`;
@@ -16017,10 +16078,11 @@ function psPintarPanel(){
     const tel = psTel(o.cliente_tel), seg = parseInt(o.seguimiento_n)||0;
     return `<div style="border:1px solid var(--brd);border-radius:12px;padding:10px 12px;margin-bottom:9px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
       <div style="flex:1;min-width:180px;cursor:pointer;" onclick="goKanban();setTimeout(()=>openOrder('${o.id}'),120)">
-        <b style="font-size:13.5px;">${avEsc(o.numero_pedido||o.numero||'')} · ${avEsc(o.cliente_nombre||'Sin nombre')}</b>
+        <b style="font-size:13.5px;">${o.interesado?'🔥 ':''}${avEsc(o.numero_pedido||o.numero||'')} · ${avEsc(o.cliente_nombre||'Sin nombre')}</b>
         <div style="font-size:11.5px;color:var(--t3);margin-top:2px;">${avEsc(veh)}${o.precio_venta?' · Gs '+fmtNum(o.precio_venta):''}${o.vendedor?' · 👤 '+avEsc(o.vendedor):''}</div>
-        <div style="font-size:11.5px;color:${d>=5?'var(--red)':'var(--amber)'};margin-top:2px;font-weight:700;">⏰ ${d} días sin respuesta${seg?' · ya se le escribió '+seg+' vez':''}</div>
+        <div style="font-size:11.5px;color:${d>=5?'var(--red)':'var(--amber)'};margin-top:2px;font-weight:700;">${o.seguimiento_fecha?'📅 Seguimiento programado'+(o.seguimiento_motivo?': '+avEsc(o.seguimiento_motivo):''):'⏰ '+d+' días sin respuesta'}${seg?' · ya se le escribió '+seg+' vez':''}</div>
       </div>
+      <button type="button" class="btn btn-ghost" onclick="psCaliente('${o.id}')" title="${o.interesado?'Quitar de interesados':'Marcar como interesado (casi cerrado): sube arriba de la lista'}" style="font-size:13px;padding:6px 9px;${o.interesado?'background:rgba(255,120,0,.15);border-color:#ff7a00;':''}">🔥</button>
       ${tel ? `<button type="button" class="btn" onclick="psEscribir('${o.id}')" style="background:#25D366;color:#04140a;font-weight:800;padding:7px 13px;font-size:12.5px;white-space:nowrap;">💬 Escribirle</button>` : `<span style="font-size:11.5px;color:var(--red);">Sin teléfono</span>`}
       <button type="button" class="btn btn-ghost" onclick="psOcultar('${o.id}')" title="Ya respondió o no hace falta seguir" style="font-size:11px;padding:6px 10px;">✕</button>
     </div>`;
